@@ -19,6 +19,7 @@ from .. import (
     sales,
     texts,
     traffic,
+    server_fees,
 )
 from ..backups import send_backup
 from ..filters import Label, SuperadminFilter
@@ -95,6 +96,35 @@ async def finish_set_price(message: Message, state: FSMContext) -> None:
     await message.answer(
         texts.PRICE_SET_CONFIRM.format(price=int(price)), reply_markup=superadmin_kb(message.from_user.id)
     )
+
+
+@router.message(Label("BTN_BOT_FEES"))
+async def show_bot_fees(message: Message) -> None:
+    rows = await server_fees.upcoming()
+    menu = superadmin_kb(message.from_user.id)
+    if rows is None:
+        await message.answer(texts.PANEL_UNREACHABLE, reply_markup=menu)
+        return
+    if not rows:
+        await message.answer(texts.BOT_FEES_NONE, reply_markup=menu)
+        return
+    lines = []
+    for sales_bot, at in rows:
+        name, panel = server_fees.bot_name(sales_bot), sales_bot.get("admin_username") or "-"
+        if at is None:
+            lines.append(texts.BOT_FEES_ADMIN_OFF.format(bot=name, panel=panel))
+        else:
+            lines.append(
+                texts.BOT_FEES_ADMIN_LINE.format(
+                    bot=name,
+                    panel=panel,
+                    when=server_fees.describe_next(at),
+                    note="" if sales_bot.get("telegram_id") else texts.BOT_FEES_NO_TELEGRAM,
+                )
+            )
+    header = texts.BOT_FEES_ADMIN_HEADER.format(eur=settings.bot_fee_eur)
+    for chunk in digest.split(header + "\n".join(lines)):
+        await message.answer(chunk, reply_markup=menu)
 
 
 @router.message(Label("BTN_SET_EUR_RATE"))

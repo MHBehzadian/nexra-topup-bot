@@ -17,7 +17,7 @@ from aiogram import Bot, F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, FSInputFile, Message
 
-from .. import auto_approve, keyboards, texts
+from .. import auto_approve, keyboards, server_fees, texts
 from ..filters import Label
 from ..bills import open_bills, render_for_customer, urgency
 from ..nav import ALL_MENU_TEXTS, menu_kb_for
@@ -167,8 +167,20 @@ async def my_invoices(message: Message) -> None:
     # An invoice and a weekly-credit debt are the same thing to whoever owes
     # them, so they come as one list, most urgent first.
     bills = sorted(open_bills(message.from_user.id), key=urgency, reverse=True)
+    # When their sales bots' next server-fee invoices go out, under what is owed.
+    fees = await server_fees.upcoming(message.from_user.id) or []
+    fee_text = ""
+    if fees:
+        fee_text = texts.BOT_FEE_UPCOMING_HEADER + "".join(
+            texts.BOT_FEE_UPCOMING_LINE.format(
+                bot=server_fees.bot_name(b), when=server_fees.describe_next(at), eur=settings.bot_fee_eur
+            )
+            if at
+            else texts.BOT_FEE_UPCOMING_OFF.format(bot=server_fees.bot_name(b))
+            for b, at in fees
+        )
     if not bills:
-        await message.answer(texts.NO_MY_INVOICES)
+        await message.answer(texts.NO_MY_INVOICES + ("\n\n" + fee_text if fee_text else ""))
         return
 
     if len(bills) > 1:
@@ -177,6 +189,8 @@ async def my_invoices(message: Message) -> None:
         )
     for bill in bills:
         await message.answer(render_for_customer(bill), reply_markup=keyboards.bill_pay_kb(bill))
+    if fee_text:
+        await message.answer(fee_text)
 
 
 # ---- everything owed, paid in one go -----------------------------------------

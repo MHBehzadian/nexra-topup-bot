@@ -121,8 +121,9 @@ def finance_section_kb() -> ReplyKeyboardMarkup:
         "BTN_SALES_REPORT",
         "BTN_GRANT_WALLET",
         "BTN_TOGGLE_WEEKLY",
+        "BTN_BOT_FEES",
         "BTN_BACK",
-        layout=(1, 2, 1, 2, 1),
+        layout=(1, 2, 1, 2, 1, 1),
     )
 
 

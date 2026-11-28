@@ -23,8 +23,9 @@ from datetime import datetime, timedelta, timezone
 from aiogram import Bot
 
 from . import keyboards, texts
-from .invoices import describe_due, due_in_days
+from .invoices import TEHRAN, describe_due, due_in_days
 from .. import db
+from ..jalali import fa_digits, long_date
 from ..config import settings
 from ..services import eur_rate
 from ..services.nexra_panel import NexraPanelError, nexra_panel
@@ -55,6 +56,53 @@ def _created(raw: str | None) -> datetime | None:
     return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
 
 
+def bot_name(sales_bot: dict) -> str:
+    if sales_bot.get("bot_username"):
+        return "@" + sales_bot["bot_username"].lstrip("@")
+    return sales_bot.get("name") or "-"
+
+
+def next_due(sales_bot: dict, now: datetime | None = None) -> datetime | None:
+    """When this bot's next server-fee invoice goes out; None if it won't
+    (switched off, or no date it was made)."""
+    created = _created(sales_bot.get("created_at"))
+    if created is None or not sales_bot.get("is_active"):
+        return None
+    now = now or datetime.now(timezone.utc)
+    stored = db.get_setting(_key(sales_bot["id"]))
+    # Not seen yet: the period it is in now is the one it starts from.
+    last = int(stored) if stored and stored.isdigit() else _period(created, now)
+    return created + PERIOD * (last + 1)
+
+
+def describe_next(at: datetime, now: datetime | None = None) -> str:
+    """"۲۷ آذر ۱۴۰۵ (۲۰ روز دیگر)", by Tehran's calendar — the same as the
+    panel shows it."""
+    now = now or datetime.now(timezone.utc)
+    local = at.astimezone(TEHRAN).date()
+    days = (local - now.astimezone(TEHRAN).date()).days
+    if days <= 0:
+        return texts.BOT_FEE_WHEN_TODAY.format(date=long_date(local))
+    return texts.BOT_FEE_WHEN_DAYS.format(date=long_date(local), days=fa_digits(days))
+
+
+async def upcoming(telegram_id: int | None = None) -> list[tuple[dict, datetime | None]] | None:
+    """Each sales bot (only this customer's, if given) with its next invoice
+    date; None if the panel couldn't be asked."""
+    try:
+        bots = await nexra_panel.list_sales_bots()
+    except NexraPanelError as exc:
+        logger.warning(f"could not list sales bots: {exc}")
+        return None
+    if telegram_id is not None:
+        bots = [b for b in bots if b.get("telegram_id") == telegram_id]
+    now = datetime.now(timezone.utc)
+    rows = [(b, next_due(b, now)) for b in bots]
+    far = datetime.max.replace(tzinfo=timezone.utc)
+    rows.sort(key=lambda r: r[1] or far)
+    return rows
+
+
 async def _tell(bot: Bot, chat_id: int, text: str, **kwargs) -> bool:
     try:
         await bot.send_message(chat_id, text, **kwargs)
@@ -83,9 +131,7 @@ async def bill(bot: Bot, sales_bot: dict, period: int, created: datetime, rate: 
     start = created + PERIOD * period
     end = start + PERIOD
     amount = int(math.ceil(settings.bot_fee_eur * rate / 1000) * 1000)
-    name = sales_bot.get("bot_username") or sales_bot.get("name") or "-"
-    if name and not name.startswith("@") and sales_bot.get("bot_username"):
-        name = "@" + name
+    name = bot_name(sales_bot)
     description = texts.BOT_FEE_DESCRIPTION.format(
         bot=name,
         start=start.strftime("%Y-%m-%d"),

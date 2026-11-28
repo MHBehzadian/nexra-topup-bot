@@ -115,6 +115,10 @@ class SetPricePerGb(StatesGroup):
     value = State()
 
 
+class SetEurRate(StatesGroup):
+    value = State()
+
+
 class SetCardNumber(StatesGroup):
     value = State()
 

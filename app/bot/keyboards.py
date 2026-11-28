@@ -154,8 +154,9 @@ def settings_section_kb() -> ReplyKeyboardMarkup:
         "BTN_SET_FORCE_JOIN_CHANNEL",
         "BTN_SET_BULK_PIN",
         "BTN_BACKUP",
+        "BTN_SET_EUR_RATE",
         "BTN_BACK",
-        layout=(1, 2, 2, 2, 1),
+        layout=(1, 2, 2, 2, 1, 1),
     )
 
 

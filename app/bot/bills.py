@@ -48,6 +48,7 @@ class Bill:
     username: str | None = None  # the panel, for weekly credit
     description: str | None = None
     paid: int = 0  # already paid towards an invoice; amount is what is left
+    locks: bool = False  # an invoice whose deadline locks the customer's panels
 
     @property
     def key(self) -> str:
@@ -96,6 +97,7 @@ def open_bills(telegram_id: int | None = None, now: datetime | None = None) -> l
                 last_warned=_parse(inv.last_warned_at),
                 invoice_id=inv.id,
                 description=inv.description,
+                locks=bool(inv.locks),
             )
         )
     for debt in db.list_outstanding_debts():

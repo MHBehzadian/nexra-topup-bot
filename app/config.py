@@ -19,6 +19,18 @@ class Settings(BaseSettings):
     alarm_bot: str = "@NexraAlarmBot"
     manager_bot: str = "@NexraPanelsBot"
 
+    # The monthly server fee for a customer's sales bot: billed in euros,
+    # invoiced in toman at the day's rate, from the bot's second 30 days on.
+    bot_fee_eur: float = 2.0
+    # Days to pay it; unpaid by then, the customer's panels lock.
+    bot_fee_due_days: int = 3
+    # Where the euro's free-market price comes from. The JSON is read at
+    # eur_rate_path (dot-separated); eur_rate_unit says whether that number
+    # is in rial or toman. The default is tgju's price_eur, in rial.
+    eur_rate_url: str = "https://call1.tgju.org/ajax.json"
+    eur_rate_path: str = "current.price_eur.p"
+    eur_rate_unit: str = "rial"
+
     sqlite_path: str = "data/topup_bot.db"
     media_dir: str = "data/media"
 

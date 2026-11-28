@@ -239,6 +239,10 @@ def init_db() -> None:
         # What has come in against an invoice so far; it stays open until this
         # reaches the amount.
         _ensure_column(conn, "invoices", "paid_amount", "INTEGER NOT NULL DEFAULT 0")
+        # 1: the customer's panels lock the moment this invoice's deadline
+        # passes unpaid (see bot/enforcement.py). Only invoices issued since
+        # this shipped carry it; older ones keep their old, lock-free terms.
+        _ensure_column(conn, "invoices", "locks", "INTEGER NOT NULL DEFAULT 0")
         _ensure_column(conn, "debts", "last_warned_at", "TEXT")
 
     # Outside the transaction above: it opens its own connection.
@@ -695,6 +699,7 @@ class Invoice:
     last_reminded_date: str | None
     last_warned_at: str | None = None
     paid_amount: int = 0
+    locks: int = 0
 
     @property
     def remaining(self) -> int:
@@ -702,16 +707,21 @@ class Invoice:
 
 
 def create_invoice(
-    *, telegram_id: int, amount: int, description: str | None, due_at: str | None
+    *,
+    telegram_id: int,
+    amount: int,
+    description: str | None,
+    due_at: str | None,
+    locks: bool = False,
 ) -> int:
     now = datetime.now(timezone.utc).isoformat()
     with _connect() as conn:
         cur = conn.execute(
             """
-            INSERT INTO invoices (telegram_id, amount, description, due_at, status, created_at)
-            VALUES (?, ?, ?, ?, 'pending', ?)
+            INSERT INTO invoices (telegram_id, amount, description, due_at, status, created_at, locks)
+            VALUES (?, ?, ?, ?, 'pending', ?, ?)
             """,
-            (telegram_id, amount, description, due_at, now),
+            (telegram_id, amount, description, due_at, now, 1 if locks and due_at else 0),
         )
         return cur.lastrowid
 

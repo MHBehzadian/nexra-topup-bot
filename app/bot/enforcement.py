@@ -6,6 +6,10 @@ by a further 24 hours now has its password changed, which locks the reseller out
 of both Marzban and Nexra until they settle. Their users keep working — this
 costs the reseller their management access, not their customers' configs.
 
+Invoices issued since deadlines got teeth (`locks` on the invoice) lock the
+same way, but exactly at their deadline, and come off once no such invoice is
+late any more.
+
 Two deliberate limits:
   • Only debts that fell due after enforcement was switched on count. Whatever
     was already outstanding on the day this shipped is never grounds for a lock,
@@ -76,10 +80,13 @@ def cutoff() -> datetime:
 def lock_time(bill: bills.Bill, started: datetime) -> datetime | None:
     """When this bill becomes grounds for a lock, or None if it never can.
 
-    Weekly credit only. A manual invoice is a one-off arrangement rather than
-    the standing weekly obligation this is meant to enforce, so it never locks
-    anything — and never holds a lock closed either (see `owes_weekly`).
+    Weekly credit, 24 hours past its settlement. And an invoice issued with
+    `locks` (every invoice with a deadline since that shipped): exactly at its
+    deadline, no grace — the deadline was the warning. Older invoices never
+    lock anything.
     """
+    if bill.kind == "invoice":
+        return bill.due if bill.locks and bill.due is not None and bill.amount > 0 else None
     if bill.kind != "weekly" or bill.due is None or bill.amount <= 0:
         return None
     at = bill.due + timedelta(hours=GRACE_HOURS)
@@ -126,7 +133,7 @@ def respite_until(telegram_id: int | None, now: datetime | None = None) -> datet
     # An until-paid respite ends once nothing weekly is owed, so the customer's
     # next unpaid week is treated like anyone else's.
     if until <= (now or datetime.now(timezone.utc)) or (
-        until == UNTIL_PAID and not owes_weekly(telegram_id)
+        until == UNTIL_PAID and not owes_weekly(telegram_id) and not owes_late_invoice(telegram_id)
     ):
         clear_respite(telegram_id)
         return None
@@ -176,9 +183,27 @@ def describe_deadline(at: datetime, now: datetime | None = None) -> str:
 
 
 def owes_weekly(telegram_id: int) -> bool:
-    """Whether any weekly credit is still outstanding — the one thing that
-    decides whether a lock stays on."""
+    """Whether any weekly credit is still outstanding — what decides whether a
+    lock for unpaid weekly credit stays on."""
     return any(b.kind == "weekly" and b.amount > 0 for b in bills.open_bills(telegram_id))
+
+
+def owes_late_invoice(telegram_id: int, now: datetime | None = None) -> bool:
+    """Whether an invoice that locks is past its deadline and still unpaid —
+    what decides whether a lock for an invoice stays on."""
+    now = now or datetime.now(bills.TEHRAN)
+    return any(
+        b.kind == "invoice" and b.locks and b.due is not None and b.due <= now and b.amount > 0
+        for b in bills.open_bills(telegram_id)
+    )
+
+
+def may_unlock(telegram_id: int, reason: str) -> bool:
+    """Whether a lock the rule put on has been paid off: for weekly credit,
+    nothing weekly owed and no late invoice; for an invoice, no late invoice."""
+    if reason == "invoice":
+        return not owes_late_invoice(telegram_id)
+    return not owes_weekly(telegram_id) and not owes_late_invoice(telegram_id)
 
 
 async def _panels_of(telegram_id: int) -> list[dict]:
@@ -263,10 +288,11 @@ async def lock_panels(
     if not locked:
         return []
 
+    notice = texts.SUSPENDED_NOTICE_INVOICE if reason == "invoice" else texts.SUSPENDED_NOTICE
     await _tell(
         bot,
         telegram_id,
-        texts.SUSPENDED_NOTICE.format(total=total, count=count),
+        notice.format(total=total, count=count),
         reply_markup=keyboards.suspended_kb(),
     )
     await _tell_superadmins(
@@ -395,14 +421,11 @@ async def unlock(
 
 
 async def settle_up(bot: Bot, telegram_id: int) -> None:
-    """Called after any payment: give the panels back once the weekly credit is
-    clear. Outstanding invoices don't hold it, since they could never have
-    caused the lock in the first place."""
-    if not db.list_suspensions(telegram_id, reason="unpaid"):
-        return
-    if owes_weekly(telegram_id):
-        return
-    await unlock(bot, telegram_id, reason="unpaid")
+    """Called after any payment: give the panels back once whatever locked them
+    is paid. Invoices that were never going to lock don't hold it."""
+    for reason in ("unpaid", "invoice"):
+        if db.list_suspensions(telegram_id, reason=reason) and may_unlock(telegram_id, reason):
+            await unlock(bot, telegram_id, reason=reason)
 
 
 def _warned_stage(telegram_id: int, deadline: datetime) -> int | None:
@@ -435,17 +458,25 @@ async def warn_before_lock(bot: Bot, customer: bills.Customer, now: datetime) ->
     if sent is not None and sent <= stage:
         return
 
+    started = cutoff()
     weekly = [b for b in customer.bills if b.kind == "weekly"]
-    await _tell(
-        bot,
-        customer.telegram_id,
-        texts.LOCK_WARNING.format(
+    # Whatever locks first is what the warning is about.
+    times = [(b, lock_time(b, started)) for b in customer.bills]
+    earliest = min(t for _, t in times if t is not None)
+    first = [b for b, t in times if t == earliest]
+    if any(b.kind == "weekly" for b in first):
+        text = texts.LOCK_WARNING.format(
             panels="، ".join(b.username for b in weekly),
             amount=sum(b.amount for b in weekly),
             deadline=describe_deadline(deadline, now),
-        ),
-        reply_markup=keyboards.suspended_kb(),
-    )
+        )
+    else:
+        text = texts.LOCK_WARNING_INVOICE.format(
+            invoices="، ".join(f"#{b.invoice_id}" for b in first),
+            amount=sum(b.amount for b in first),
+            deadline=describe_deadline(deadline, now),
+        )
+    await _tell(bot, customer.telegram_id, text, reply_markup=keyboards.suspended_kb())
     # Stamped either way, like every other reminder: a blocked chat must not be
     # retried on every tick, and the failure is already in the log.
     db.set_setting(f"lock_warning:{customer.telegram_id}", f"{deadline.isoformat()}|{stage}")
@@ -472,17 +503,20 @@ async def tick(bot: Bot) -> None:
     for customer in bills.by_customer(bills.open_bills()):
         if customer.telegram_id is None:
             continue
-        if locking_bills(customer, now):
+        late = locking_bills(customer, now)
+        if late:
             await lock_panels(
                 bot,
                 customer.telegram_id,
+                reason="unpaid" if any(b.kind == "weekly" for b in late) else "invoice",
                 total=customer.total,
                 count=len(customer.bills),
             )
         elif not db.list_suspensions(customer.telegram_id):
             await warn_before_lock(bot, customer, now)
 
-    # Locks the rule put on come off as soon as the weekly credit is settled.
-    for row in db.list_suspensions(reason="unpaid"):
-        if not owes_weekly(row["telegram_id"]):
-            await unlock(bot, row["telegram_id"], reason="unpaid")
+    # Locks the rule put on come off as soon as what caused them is paid.
+    for reason in ("unpaid", "invoice"):
+        for telegram_id in {row["telegram_id"] for row in db.list_suspensions(reason=reason)}:
+            if may_unlock(telegram_id, reason):
+                await unlock(bot, telegram_id, reason=reason)

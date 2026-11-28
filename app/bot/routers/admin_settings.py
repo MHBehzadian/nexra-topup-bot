@@ -22,7 +22,7 @@ from .. import (
 )
 from ..backups import send_backup
 from ..filters import Label, SuperadminFilter
-from ..invoices import describe_due, due_at_for
+from ..invoices import MAX_DUE_DAYS, describe_due, due_at_for, due_in_days
 from ..nav import ALL_MENU_TEXTS, menu_kb_for, remember_section, superadmin_kb
 from ..states import (
     Broadcast,
@@ -31,6 +31,7 @@ from ..states import (
     GrantTraffic,
     GrantWallet,
     NewInvoice,
+    SetEurRate,
     PanelHistory,
     RecordPartPayment,
     SetBulkPin,
@@ -42,6 +43,7 @@ from ..states import (
 from ... import db
 from ...billing import apply_wallet_to_debts
 from ...config import settings
+from ...services import eur_rate
 from ...services.nexra_panel import NexraPanelError, nexra_panel
 from ...units import bytes_to_gb
 
@@ -92,6 +94,42 @@ async def finish_set_price(message: Message, state: FSMContext) -> None:
     db.set_setting("price_per_gb", str(price))
     await message.answer(
         texts.PRICE_SET_CONFIRM.format(price=int(price)), reply_markup=superadmin_kb(message.from_user.id)
+    )
+
+
+@router.message(Label("BTN_SET_EUR_RATE"))
+async def start_set_eur_rate(message: Message, state: FSMContext) -> None:
+    live = await eur_rate.fetch()
+    manual = eur_rate.manual()
+    await state.set_state(SetEurRate.value)
+    await message.answer(
+        texts.EUR_RATE_STATUS.format(
+            live=f"{live:,} تومان" if live else texts.EUR_RATE_UNAVAILABLE,
+            manual=f"{manual:,} تومان" if manual else texts.EUR_RATE_NOT_SET,
+        ),
+        reply_markup=keyboards.cancel_kb(),
+    )
+
+
+@router.message(SetEurRate.value, ~F.text.in_(ALL_MENU_TEXTS))
+async def finish_set_eur_rate(message: Message, state: FSMContext) -> None:
+    raw = (message.text or "").strip().replace(",", "").replace("٬", "")
+    if raw == "-":
+        await state.clear()
+        eur_rate.set_manual(None)
+        await message.answer(texts.EUR_RATE_CLEARED, reply_markup=superadmin_kb(message.from_user.id))
+        return
+    try:
+        rate = int(float(raw))
+    except ValueError:
+        rate = 0
+    if rate <= 0:
+        await message.answer(texts.INVALID_PRICE)
+        return
+    await state.clear()
+    eur_rate.set_manual(rate)
+    await message.answer(
+        texts.EUR_RATE_SAVED.format(rate=rate), reply_markup=superadmin_kb(message.from_user.id)
     )
 
 
@@ -342,12 +380,30 @@ async def invoice_description(message: Message, state: FSMContext) -> None:
 
 @router.callback_query(F.data.startswith("invoice_due:"), NewInvoice.due)
 async def invoice_due(call: CallbackQuery, state: FSMContext, bot: Bot) -> None:
-    key = call.data.split(":", 1)[1]
+    await call.answer()
+    await _issue_invoice(call.message, call.from_user.id, state, bot, due_at_for(call.data.split(":", 1)[1]))
+
+
+@router.message(NewInvoice.due, ~F.text.in_(ALL_MENU_TEXTS))
+async def invoice_due_typed(message: Message, state: FSMContext, bot: Bot) -> None:
+    """Any number of days, typed: 5 means the deadline is five days from now."""
+    raw = (message.text or "").strip()
+    try:
+        days = int(raw)
+    except ValueError:
+        days = 0
+    if not 1 <= days <= MAX_DUE_DAYS:
+        await message.answer(texts.INVALID_INVOICE_DUE, reply_markup=keyboards.invoice_due_kb())
+        return
+    await _issue_invoice(message, message.from_user.id, state, bot, due_in_days(days))
+
+
+async def _issue_invoice(
+    message: Message, issuer_id: int, state: FSMContext, bot: Bot, due_at: str | None
+) -> None:
     data = await state.get_data()
     await state.clear()
-    await call.answer()
 
-    due_at = due_at_for(key)
     target_id = data["invoice_target"]
     # Checked before the invoice exists — afterwards everyone is a customer.
     was_customer = db.has_billing_account(target_id)
@@ -356,6 +412,8 @@ async def invoice_due(call: CallbackQuery, state: FSMContext, bot: Bot) -> None:
         amount=data["invoice_amount"],
         description=data["invoice_description"],
         due_at=due_at,
+        # From now on a deadline has teeth: unpaid by then, the panels lock.
+        locks=True,
     )
 
     delivered = True
@@ -367,23 +425,24 @@ async def invoice_due(call: CallbackQuery, state: FSMContext, bot: Bot) -> None:
                 amount=data["invoice_amount"],
                 description=data["invoice_description"],
                 due=describe_due(due_at),
-            ),
+            )
+            + (texts.INVOICE_LOCK_NOTE if due_at else ""),
             reply_markup=keyboards.pay_invoice_kb(invoice_id),
         )
     except Exception:
         delivered = False
 
-    await call.message.answer(
+    await message.answer(
         texts.INVOICE_CREATED.format(
             id=invoice_id,
             telegram_id=target_id,
             amount=data["invoice_amount"],
             due=describe_due(due_at),
         ),
-        reply_markup=superadmin_kb(call.from_user.id),
+        reply_markup=superadmin_kb(issuer_id),
     )
     if not delivered:
-        await call.message.answer(texts.INVOICE_CREATE_NOT_DELIVERED)
+        await message.answer(texts.INVOICE_CREATE_NOT_DELIVERED)
     elif not was_customer:
         # A first bill is what opens the wallet and invoices to them, and a reply
         # keyboard only changes when a message arrives carrying the new one.

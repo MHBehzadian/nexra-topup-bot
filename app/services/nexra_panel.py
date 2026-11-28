@@ -162,6 +162,14 @@ class NexraPanelClient:
             raise NexraPanelError("این قابلیت به آخرین نسخه‌ی پنل نکسرا نیاز دارد")
         return self._ok(resp)["usernames"]
 
+    async def list_sales_bots(self) -> list[dict]:
+        """Every sales bot assigned to a customer, with when it was made and
+        the customer's Telegram ID."""
+        resp = await self._request("GET", "/bot/sales-bots")
+        if resp.status_code in (404, 405) and "success" not in resp.text:
+            raise NexraPanelError("این قابلیت به آخرین نسخه‌ی پنل نکسرا نیاز دارد")
+        return self._ok(resp) or []
+
     async def list_panels(self) -> list[str]:
         """Names of the Marzban panels a new reseller can be created on.
 

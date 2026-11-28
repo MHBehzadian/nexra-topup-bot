@@ -45,7 +45,11 @@ async def _notify_superadmins_of_new_user(bot: Bot, message: Message, admins: li
 
 
 @router.message(CommandStart())
-async def start(message: Message, bot: Bot) -> None:
+async def start(message: Message, bot: Bot, state: FSMContext) -> None:
+    # /start is a way out of anything: whatever the bot was waiting for is
+    # dropped, so the next message is read afresh (a forwarded message opens
+    # the sender's card again, rather than being taken for an answer).
+    await state.clear()
     is_new_user = not db.user_exists(message.from_user.id)
     db.upsert_user(message.from_user.id, message.from_user.username, message.from_user.full_name)
 

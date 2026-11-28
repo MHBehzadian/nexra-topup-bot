@@ -488,6 +488,12 @@ def traffic_panel_picker_kb(admins, mode: str) -> InlineKeyboardMarkup:
     return kb.as_markup()
 
 
+def eur_rate_kb() -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    _b(kb, "BTN_SET_EUR_MANUAL", callback_data="eur_manual")
+    return kb.as_markup()
+
+
 def subpanel_kind_kb() -> InlineKeyboardMarkup:
     """The two kinds of panel a reseller can make for a colleague."""
     kb = InlineKeyboardBuilder()

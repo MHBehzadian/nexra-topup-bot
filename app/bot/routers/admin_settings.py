@@ -128,17 +128,28 @@ async def show_bot_fees(message: Message) -> None:
 
 
 @router.message(Label("BTN_SET_EUR_RATE"))
-async def start_set_eur_rate(message: Message, state: FSMContext) -> None:
+async def show_eur_rate(message: Message) -> None:
+    """Only shows the price. Setting one is a button away: opening this to
+    look must not leave the bot waiting for a number, or the next thing sent
+    (a forwarded message, say) is taken for one."""
     live = await eur_rate.fetch()
     manual = eur_rate.manual()
-    await state.set_state(SetEurRate.value)
     await message.answer(
         texts.EUR_RATE_STATUS.format(
             live=f"{live:,} تومان" if live else texts.EUR_RATE_UNAVAILABLE,
             manual=f"{manual:,} تومان" if manual else texts.EUR_RATE_NOT_SET,
+            fee=f"{int(-(-settings.bot_fee_eur * live // 1000) * 1000):,} تومان" if live else "—",
+            eur=settings.bot_fee_eur,
         ),
-        reply_markup=keyboards.cancel_kb(),
+        reply_markup=keyboards.eur_rate_kb(),
     )
+
+
+@router.callback_query(F.data == "eur_manual")
+async def start_set_eur_rate(call: CallbackQuery, state: FSMContext) -> None:
+    await call.answer()
+    await state.set_state(SetEurRate.value)
+    await call.message.answer(texts.ASK_EUR_RATE, reply_markup=keyboards.cancel_kb())
 
 
 @router.message(SetEurRate.value, ~F.text.in_(ALL_MENU_TEXTS))

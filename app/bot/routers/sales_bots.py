@@ -10,7 +10,9 @@ server, run over SSH.
 
 from __future__ import annotations
 
+import asyncio
 import html
+import ipaddress
 import re
 import secrets
 import shlex
@@ -38,6 +40,7 @@ router.callback_query.filter(SuperadminFilter())
 ETC = "/etc/nexrabot"
 BIN = "/usr/local/bin/nexrabot"
 SCRIPT = "/root/nexrabot-install.sh"
+DOMAIN_RE = re.compile(r"^(?=.{1,253}$)(?!-)[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$")
 TOKEN_RE = re.compile(r"^\d{6,12}:[A-Za-z0-9_-]{30,50}$")
 URL_RE = re.compile(r"^https?://[A-Za-z0-9._~:/?#\[\]@!$&()*+,;=%-]+$")
 ADDR_RE = re.compile(r"^(?:(?P<user>[a-z_][a-z0-9_-]{0,31})@)?(?P<host>[A-Za-z0-9.-]+|\[[0-9a-fA-F:]+\])(?::(?P<port>\d{1,5}))?$")
@@ -298,14 +301,76 @@ def _progress_text(head: str, lines: list[str]) -> str:
     return f"{head}\n\n<pre>{body or '…'}</pre>"
 
 
+def _no_domain_kb():
+    kb = InlineKeyboardBuilder()
+    kb.button(text="🌐 بدون دامنه (روی IP سرور)", callback_data="nbnodomain")
+    return kb.as_markup()
+
+
 @router.message(NewSalesBot.admin, F.text, ~F.text.in_(ALL_MENU_TEXTS))
 async def new_bot_admin(message: Message, state: FSMContext) -> None:
     admin = message.text.strip()
     if not admin.isdigit():
         await message.answer("❌ آیدی عددی بفرستید (فقط عدد):")
         return
+    await state.update_data(admin=admin)
+    await state.set_state(NewSalesBot.domain)
+    row = db.get_server((await state.get_data()).get("server_id", 0))
+    await message.answer(
+        "🌐 <b>دامنه (اختیاری)</b>\n\n"
+        "• <b>با دامنه</b>: همه‌چیز مثل قبل، با SSL که خودکار گرفته می‌شود. لازم است اگر "
+        "<b>تأیید خودکار پرداخت با اپ اندروید</b> یا <b>درگاه پرداخت آنلاین</b> می‌خواهید. "
+        f"فقط رکورد A دامنه باید از قبل به <code>{html.escape(row['host'] if row else '?')}</code> اشاره کند.\n"
+        "• <b>بدون دامنه</b>: ربات روی IP سرور کار می‌کند؛ نه دامنه، نه SSL. بقیه‌ی امکانات ربات همان است.\n\n"
+        "دامنه را بفرستید (مثل <code>bot7.example.com</code>) یا دکمه‌ی زیر را بزنید:",
+        reply_markup=_no_domain_kb(),
+    )
+
+
+async def _domain_points_at(domain: str, host: str) -> bool | None:
+    """True/False when it can tell; None when the server is not given by IP."""
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return None
+    try:
+        infos = await asyncio.get_running_loop().getaddrinfo(domain, None)
+    except OSError:
+        return False
+    return host in {i[4][0] for i in infos}
+
+
+@router.message(NewSalesBot.domain, F.text, ~F.text.in_(ALL_MENU_TEXTS))
+async def new_bot_domain(message: Message, state: FSMContext) -> None:
+    domain = message.text.strip().lower().removeprefix("https://").removeprefix("http://").rstrip("/")
+    if not DOMAIN_RE.match(domain):
+        await message.answer("❌ این دامنه نیست. مثل <code>bot7.example.com</code> بفرستید یا «بدون دامنه» را بزنید:",
+                             reply_markup=_no_domain_kb())
+        return
+    row = db.get_server((await state.get_data()).get("server_id", 0))
+    if row and await _domain_points_at(domain, row["host"]) is False:
+        await message.answer(
+            f"❌ رکورد A دامنه‌ی <code>{html.escape(domain)}</code> هنوز به <code>{html.escape(row['host'])}</code> اشاره نمی‌کند "
+            "(اگر کلادفلر است، پروکسی/ابر نارنجی را خاموش کنید). درستش کنید و دوباره بفرستید، یا «بدون دامنه» را بزنید:",
+            reply_markup=_no_domain_kb(),
+        )
+        return
+    await _install(message, state, domain)
+
+
+@router.callback_query(F.data == "nbnodomain")
+async def new_bot_no_domain(call: CallbackQuery, state: FSMContext) -> None:
+    await call.answer()
+    if await state.get_state() != NewSalesBot.domain.state:
+        return
+    await call.message.edit_reply_markup()
+    await _install(call.message, state, "")
+
+
+async def _install(message: Message, state: FSMContext, domain: str) -> None:
     data = await state.get_data()
     await state.clear()
+    admin = data["admin"]
     row = db.get_server(data.get("server_id", 0))
     if not row:
         await message.answer("سرور پیدا نشد.", reply_markup=_menu(message))
@@ -318,6 +383,8 @@ async def new_bot_admin(message: Message, state: FSMContext) -> None:
         "RELEASE": settings.nexrabot_release or "latest",
         # the superadmins are admins everywhere: never used to find whose bot it is
         "NEXRA_OWNER_ID": ",".join(str(i) for i in settings.superadmin_id_list),
+        "DOMAIN": domain,
+        "CERT_EMAIL": settings.cert_email,
     }
     if settings.nexra_panel_owner_username and settings.nexra_panel_owner_password and settings.nexra_panel_api_url:
         env.update(
@@ -331,7 +398,7 @@ async def new_bot_admin(message: Message, state: FSMContext) -> None:
         f"curl -fsSL --retry 3 {shlex.quote(settings.nexrabot_install_url)} -o {SCRIPT}\n"
         f"N=$(bash {SCRIPT} free-number)\n"
         'echo "NEXRA_BOT_NUMBER=$N"\n'
-        f"N=$N DOMAIN= {assigns} bash {SCRIPT} new\n"
+        f"N=$N {assigns} bash {SCRIPT} new\n"
     )
     head = f"🔧 ساخت @{html.escape(data.get('username', ''))} روی {html.escape(label(row))} (۱ تا ۳ دقیقه)"
     status = await message.answer(head, reply_markup=_menu(message))
@@ -380,7 +447,10 @@ async def new_bot_admin(message: Message, state: FSMContext) -> None:
         f"{panel}\n"
         f"کلید مالک: <code>{html.escape(values.get('API_OWNER_KEY', ''))}</code>\n"
         f"کلید مدیر: <code>{html.escape(values.get('API_MANAGER_KEY', ''))}</code>\n\n"
-        "ربات بدون دامنه کار می‌کند (پیام‌ها را خودش از تلگرام می‌گیرد). به ربات /start بدهید.",
+        + ("ربات روی دامنه با SSL و وبهوک کار می‌کند، مثل قبل." if domain else
+           "ربات بدون دامنه کار می‌کند (پیام‌ها را خودش از تلگرام می‌گیرد). "
+           "تأیید خودکار با اپ اندروید و درگاه آنلاین روی این حالت کار نمی‌کنند.")
+        + " به ربات /start بدهید.",
         reply_markup=_menu(message),
     )
 

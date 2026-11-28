@@ -97,6 +97,7 @@ MENU_KEYS = (
     "BTN_TM_OBSERVE",
     "BTN_TM_CONNECT",
     "BTN_BACKHAUL",
+    "BTN_TOGGLE_TUNNELS",
 )
 ALL_MENU_TEXTS: set[str] = {getattr(texts, name) for name in MENU_KEYS}
 

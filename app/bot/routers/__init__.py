@@ -16,6 +16,8 @@ all_routers = [
     topup_router,
     change_password_router,
     wallet_router,
+    # before admin_settings: while the section is off it answers its buttons
+    tunnels_router,
     admin_settings_router,
     user_search_router,
     traffic_router,
@@ -23,5 +25,4 @@ all_routers = [
     tutorials_router,
     approval_router,
     sales_bots_router,
-    tunnels_router,
 ]

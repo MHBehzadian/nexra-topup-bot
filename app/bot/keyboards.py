@@ -2,7 +2,17 @@ from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder, ReplyKeyboardBuilder
 
 from . import customize, texts
+from .. import db
 from ..units import bytes_to_gb
+
+
+def tunnels_enabled() -> bool:
+    """The tunnels section is off until the superadmin turns it on."""
+    return db.get_setting("tunnels_enabled") == "1"
+
+
+def set_tunnels_enabled(on: bool) -> None:
+    db.set_setting("tunnels_enabled", "1" if on else "0")
 
 
 def _b(kb, name: str, text: str | None = None, **kwargs) -> None:
@@ -87,6 +97,18 @@ def superadmin_menu_kb() -> ReplyKeyboardMarkup:
     thing that is actually time-critical — the pending requests — so everything
     else moved a tap away, grouped by what it is for.
     """
+    if tunnels_enabled():
+        return _reply_kb(
+            "BTN_PENDING_REQUESTS",
+            "BTN_SEC_PANELS",
+            "BTN_SEC_FINANCE",
+            "BTN_SEC_USERS",
+            "BTN_TUTORIALS",
+            "BTN_SEC_SALES_BOTS",
+            "BTN_SEC_TUNNELS",
+            "BTN_SEC_SETTINGS",
+            layout=(1, 2, 2, 2, 1),
+        )
     return _reply_kb(
         "BTN_PENDING_REQUESTS",
         "BTN_SEC_PANELS",
@@ -94,9 +116,8 @@ def superadmin_menu_kb() -> ReplyKeyboardMarkup:
         "BTN_SEC_USERS",
         "BTN_TUTORIALS",
         "BTN_SEC_SALES_BOTS",
-        "BTN_SEC_TUNNELS",
         "BTN_SEC_SETTINGS",
-        layout=(1, 2, 2, 2, 1),
+        layout=(1, 2, 2, 1, 1),
     )
 
 
@@ -156,8 +177,9 @@ def settings_section_kb() -> ReplyKeyboardMarkup:
         "BTN_SET_FORCE_JOIN_CHANNEL",
         "BTN_SET_BULK_PIN",
         "BTN_BACKUP",
+        "BTN_TOGGLE_TUNNELS",
         "BTN_BACK",
-        layout=(1, 2, 2, 2, 1),
+        layout=(1, 2, 2, 2, 1, 1),
     )
 
 

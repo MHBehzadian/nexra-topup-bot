@@ -33,6 +33,26 @@ router = Router(name="tunnels")
 router.message.filter(SuperadminFilter())
 router.callback_query.filter(SuperadminFilter())
 
+_SECTION_BUTTONS = (
+    "BTN_SEC_TUNNELS", "BTN_TM_STATUS", "BTN_TM_DOMAINS", "BTN_TM_LINKS", "BTN_TM_CHECK", "BTN_TM_SCAN",
+    "BTN_TM_BACKUP", "BTN_TM_OBSERVE", "BTN_TM_CONNECT", "BTN_BACKHAUL",
+)
+
+
+@router.message(Label("BTN_TOGGLE_TUNNELS"))
+async def toggle_tunnels(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    on = not keyboards.tunnels_enabled()
+    keyboards.set_tunnels_enabled(on)
+    await message.answer(texts.TUNNELS_ON if on else texts.TUNNELS_OFF, reply_markup=superadmin_kb(message.chat.id))
+
+
+@router.message(Label(*_SECTION_BUTTONS), lambda _: not keyboards.tunnels_enabled())
+async def tunnels_off(message: Message, state: FSMContext) -> None:
+    """An old keyboard can still show a tunnels button after the section is off."""
+    await state.clear()
+    await message.answer(texts.TUNNELS_DISABLED, reply_markup=superadmin_kb(message.chat.id))
+
 URL_KEY, API_KEY = "tm_url", "tm_api_key"
 URL_RE = re.compile(r"^https?://[A-Za-z0-9.\-\[\]:]+(:\d+)?(/[A-Za-z0-9._~/-]*)?$")
 

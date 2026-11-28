@@ -49,6 +49,8 @@ class Settings(BaseSettings):
     # The secret code that gates panel management in every new sales bot.
     # Empty: each new bot gets a random one, shown when it is made.
     nexra_secret_code: str = ""
+    # Email for the SSL certificate of a sales bot made on a domain (optional).
+    cert_email: str = ""
     # Nexra Panel superadmin login, so a new sales bot is connected to the
     # panel (and given to its admin) by itself. Not needed when the panel runs
     # on the same server as the bot: install.sh finds it there.

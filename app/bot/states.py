@@ -145,6 +145,7 @@ class AddServer(StatesGroup):
 class NewSalesBot(StatesGroup):
     token = State()
     admin = State()
+    domain = State()
 
 
 class BotsNexraUrl(StatesGroup):

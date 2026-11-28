@@ -8,16 +8,21 @@ from .traffic import router as traffic_router
 from .partnership import router as partnership_router
 from .tutorials import router as tutorials_router
 from .approval import router as approval_router
+from .sales_bots import router as sales_bots_router
+from .tunnels import router as tunnels_router
 
 all_routers = [
     start_router,
     topup_router,
     change_password_router,
     wallet_router,
+    # before admin_settings: while the section is off it answers its buttons
+    tunnels_router,
     admin_settings_router,
     user_search_router,
     traffic_router,
     partnership_router,
     tutorials_router,
     approval_router,
+    sales_bots_router,
 ]

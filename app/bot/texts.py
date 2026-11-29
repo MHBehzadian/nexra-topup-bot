@@ -466,6 +466,12 @@ USER_PROFILE_HISTORY_LINE = "   • {kind} — {amount:,} تومان — {status
 USER_PROFILE_NO_HISTORY = "\n📜 تراکنشی ثبت نشده.\n"
 
 # --- a message the superadmin forwarded to the bot ---
+UPDATE_FAILED = (
+    "⚠️ انجام این کار با خطا روبه‌رو شد و کامل نشد.\n\n"
+    "<code>{reason}</code>\n\n"
+    "این پیام را برای پشتیبانی فنی بفرستید."
+)
+UPDATE_FAILED_TOAST = "⚠️ خطا — جزئیات در پیام بعد"
 FORWARD_NOT_A_USER = "👤 این شخص کاربر ربات نیست.\n🆔 آیدی عددی: <code>{telegram_id}</code>"
 FORWARD_HIDDEN_USER = (
     "🔒 فرستنده‌ی این پیام ({name}) در تنظیمات حریم خصوصی تلگرام، "

@@ -3,6 +3,8 @@ message any bot user directly through the bot."""
 
 from __future__ import annotations
 
+from html import escape
+
 from aiogram import Bot, F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, FSInputFile, Message
@@ -52,9 +54,19 @@ async def list_pending(message: Message) -> None:
 @router.callback_query(F.data.startswith("topup_approve:"))
 async def approve(call: CallbackQuery, bot: Bot) -> None:
     outcome = await approve_request(bot, int(call.data.split(":")[1]), call.from_user.id)
-    await call.answer(outcome.message, show_alert=outcome.alert)
+    # A pop-up holds at most 200 characters; a longer one (the panel's own
+    # error, say) made Telegram refuse it, so the tap seemed to do nothing.
+    message = outcome.message
+    if len(message) > 190:
+        await call.answer(message[:180] + "…", show_alert=outcome.alert)
+        await call.message.answer(escape(message))
+    else:
+        await call.answer(message, show_alert=outcome.alert)
     if outcome.finished:
-        await call.message.edit_reply_markup(reply_markup=None)
+        try:
+            await call.message.edit_reply_markup(reply_markup=None)
+        except Exception:
+            pass  # already without buttons, or too old to edit
 
 
 # ---- reject (asks for a reason first) ----------------------------------------

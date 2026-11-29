@@ -27,7 +27,7 @@ from aiogram.types import (
     MessageOriginUser,
 )
 
-from .. import bills, enforcement, keyboards, texts
+from .. import bills, digest, enforcement, keyboards, texts
 from ..filters import Label, SuperadminFilter
 from ..invoices import describe_due, due_at_for
 from ..nav import ALL_MENU_TEXTS, superadmin_kb
@@ -95,7 +95,7 @@ def _render_profile(telegram_id: int, panels: list[dict]) -> str:
     if panels:
         lines = "".join(
             texts.USER_PROFILE_PANEL_LINE.format(
-                username=p["username"]
+                username=escape(p.get("username") or "—")
                 + (texts.PANEL_LOCKED_MARK if p.get("suspended_reason") else ""),
                 remaining_gb=bytes_to_gb(p.get("traffic")),
                 initial_gb=bytes_to_gb(p.get("initial_traffic")),
@@ -115,7 +115,7 @@ def _render_profile(telegram_id: int, panels: list[dict]) -> str:
     if debts:
         text += texts.USER_PROFILE_DEBTS.format(
             debts="".join(
-                texts.USER_PROFILE_DEBT_LINE.format(username=d["username"], amount=d["amount"])
+                texts.USER_PROFILE_DEBT_LINE.format(username=escape(d["username"] or "—"), amount=d["amount"])
                 for d in debts
             )
         )
@@ -127,7 +127,9 @@ def _render_profile(telegram_id: int, panels: list[dict]) -> str:
         text += texts.USER_PROFILE_INVOICES.format(
             invoices="".join(
                 texts.USER_PROFILE_INVOICE_LINE.format(
-                    id=i.id, amount=i.remaining, description=i.description or "—"
+                    # Typed by hand, so it can hold "<" or "&", which Telegram
+                    # reads as HTML and then refuses the whole card.
+                    id=i.id, amount=i.remaining, description=escape(i.description or "—")
                 )
                 for i in invoices
             )
@@ -173,12 +175,14 @@ async def show_profile(message: Message, telegram_id: int, panels: list[dict] | 
         text += "\n" + texts.PANEL_UNREACHABLE
     locked_on_panel = any(p.get("suspended_reason") for p in panels)
     subpanels = any(p.get("can_create_subpanels") for p in panels) if panels else None
-    await message.answer(
-        text,
-        reply_markup=keyboards.user_actions_kb(
-            telegram_id, locked=locked_on_panel, subpanels=subpanels
-        ),
-    )
+    markup = keyboards.user_actions_kb(telegram_id, locked=locked_on_panel, subpanels=subpanels)
+    # A customer with many panels, invoices or payments runs past Telegram's
+    # 4096 characters, and Telegram then refuses the card outright — which
+    # looked like the bot ignoring the forward or the search.
+    chunks = digest.split(text)
+    for chunk in chunks[:-1]:
+        await message.answer(chunk)
+    await message.answer(chunks[-1], reply_markup=markup)
 
 
 @router.message(Label("BTN_SEARCH_USER"))

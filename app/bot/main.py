@@ -5,12 +5,16 @@ from __future__ import annotations
 import asyncio
 import logging
 
+from html import escape
+
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.fsm.storage.memory import MemoryStorage
 
-from . import api, customize
+from aiogram.types import ErrorEvent
+
+from . import api, customize, texts
 from .. import db
 from ..config import settings
 from .middlewares import ButtonTapMiddleware, ForceJoinMiddleware
@@ -26,8 +30,32 @@ from .weekly import run_weekly_scheduler
 logger = logging.getLogger(__name__)
 
 
+async def _report_error(event: ErrorEvent, bot: Bot) -> bool:
+    """Whatever goes wrong while handling a tap or a message is logged in
+    full, and a superadmin who caused it is told what failed instead of
+    being met with silence."""
+    update = event.update
+    logger.error(
+        f"update {update.update_id} failed: {type(event.exception).__name__}: {event.exception}",
+        exc_info=event.exception,
+    )
+    query = update.callback_query
+    user = query.from_user if query else (update.message.from_user if update.message else None)
+    if user is None or user.id not in settings.superadmin_id_list:
+        return True
+    reason = f"{type(event.exception).__name__}: {event.exception}"
+    try:
+        if query:
+            await query.answer(texts.UPDATE_FAILED_TOAST, show_alert=False)
+        await bot.send_message(user.id, texts.UPDATE_FAILED.format(reason=escape(reason[:600])))
+    except Exception:
+        pass
+    return True
+
+
 def build_dispatcher() -> Dispatcher:
     dp = Dispatcher(storage=MemoryStorage())
+    dp.errors.register(_report_error)
     force_join = ForceJoinMiddleware()
     dp.message.outer_middleware(ButtonTapMiddleware())
     dp.message.outer_middleware(force_join)

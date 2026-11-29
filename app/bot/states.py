@@ -169,3 +169,21 @@ class Announce(StatesGroup):
     content = State()
     label = State()
     channel = State()
+class AddServer(StatesGroup):
+    address = State()
+    secret = State()
+
+
+class NewSalesBot(StatesGroup):
+    token = State()
+    admin = State()
+    domain = State()
+
+
+class BotsNexraUrl(StatesGroup):
+    url = State()
+
+
+class ConnectTunnelManager(StatesGroup):
+    url = State()
+    key = State()

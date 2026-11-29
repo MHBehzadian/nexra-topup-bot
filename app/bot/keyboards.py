@@ -2,7 +2,17 @@ from aiogram.types import InlineKeyboardMarkup, ReplyKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder, ReplyKeyboardBuilder
 
 from . import customize, texts
+from .. import db
 from ..units import bytes_to_gb
+
+
+def tunnels_enabled() -> bool:
+    """The tunnels section is off until the superadmin turns it on."""
+    return db.get_setting("tunnels_enabled") == "1"
+
+
+def set_tunnels_enabled(on: bool) -> None:
+    db.set_setting("tunnels_enabled", "1" if on else "0")
 
 
 def _b(kb, name: str, text: str | None = None, **kwargs) -> None:
@@ -96,14 +106,27 @@ def superadmin_menu_kb() -> ReplyKeyboardMarkup:
     thing that is actually time-critical — the pending requests — so everything
     else moved a tap away, grouped by what it is for.
     """
+    if tunnels_enabled():
+        return _reply_kb(
+            "BTN_PENDING_REQUESTS",
+            "BTN_SEC_PANELS",
+            "BTN_SEC_FINANCE",
+            "BTN_SEC_USERS",
+            "BTN_TUTORIALS",
+            "BTN_SEC_SALES_BOTS",
+            "BTN_SEC_TUNNELS",
+            "BTN_SEC_SETTINGS",
+            layout=(1, 2, 2, 2, 1),
+        )
     return _reply_kb(
         "BTN_PENDING_REQUESTS",
         "BTN_SEC_PANELS",
         "BTN_SEC_FINANCE",
         "BTN_SEC_USERS",
         "BTN_TUTORIALS",
+        "BTN_SEC_SALES_BOTS",
         "BTN_SEC_SETTINGS",
-        layout=(1, 2, 2, 1),
+        layout=(1, 2, 2, 1, 1),
     )
 
 
@@ -167,12 +190,48 @@ def settings_section_kb() -> ReplyKeyboardMarkup:
         "BTN_SET_BULK_PIN",
         "BTN_BACKUP",
         "BTN_SET_EUR_RATE",
+        "BTN_TOGGLE_TUNNELS",
         "BTN_BACK",
-        layout=(1, 2, 2, 2, 1, 1),
+        layout=(1, 2, 2, 2, 2, 1),
+    )
+
+
+def sales_bots_section_kb() -> ReplyKeyboardMarkup:
+    return _reply_kb(
+        "BTN_NEW_SALES_BOT",
+        "BTN_SALES_BOTS",
+        "BTN_BOTS_HEALTH",
+        "BTN_BOTS_BACKUP",
+        "BTN_BOTS_UPDATE",
+        "BTN_BOTS_REPAIR",
+        "BTN_BOTS_NEXRA_URL",
+        "BTN_BOTS_PRODUCTS",
+        "BTN_SERVERS",
+        "BTN_BOTS_MIGRATE",
+        "BTN_BACK",
+        layout=(1, 2, 2, 2, 2, 1, 1),
+    )
+
+
+def tunnels_section_kb() -> ReplyKeyboardMarkup:
+    return _reply_kb(
+        "BTN_TM_STATUS",
+        "BTN_TM_DOMAINS",
+        "BTN_TM_LINKS",
+        "BTN_TM_CHECK",
+        "BTN_TM_SCAN",
+        "BTN_TM_BACKUP",
+        "BTN_TM_OBSERVE",
+        "BTN_BACKHAUL",
+        "BTN_TM_CONNECT",
+        "BTN_BACK",
+        layout=(1, 2, 2, 2, 2, 1),
     )
 
 
 SECTION_KEYBOARDS = {
+    "sales_bots": sales_bots_section_kb,
+    "tunnels": tunnels_section_kb,
     "panels": panels_section_kb,
     "finance": finance_section_kb,
     "users": users_section_kb,

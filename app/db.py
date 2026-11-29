@@ -198,6 +198,48 @@ def init_db() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS gift_codes (
+                code TEXT PRIMARY KEY,
+                gb REAL NOT NULL,
+                created_at TEXT NOT NULL,
+                created_by INTEGER,
+                redeemed_by INTEGER,
+                redeemed_at TEXT,
+                username TEXT
+            )
+            """
+        )
+        # Everyone who entered a code after it was won, once each. Superseded by
+        # gift_code_log; kept so its rows can be carried over.
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS gift_code_attempts (
+                code TEXT NOT NULL,
+                telegram_id INTEGER NOT NULL,
+                attempted_at TEXT NOT NULL,
+                PRIMARY KEY (code, telegram_id)
+            )
+            """
+        )
+        # Everyone who entered a code — winner, late, owing — once per person,
+        # for the superadmin's report and the late arrivals' place in the queue.
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS gift_code_log (
+                code TEXT NOT NULL,
+                telegram_id INTEGER NOT NULL,
+                name TEXT,
+                first_at TEXT NOT NULL,
+                last_at TEXT NOT NULL,
+                outcome TEXT NOT NULL,
+                debt INTEGER NOT NULL DEFAULT 0,
+                tries INTEGER NOT NULL DEFAULT 1,
+                PRIMARY KEY (code, telegram_id)
+            )
+            """
+        )
 
         # A panel a reseller asked for, waiting for its traffic to be paid for:
         # it is only made, with that traffic, once the payment goes through
@@ -244,6 +286,31 @@ def init_db() -> None:
         # this shipped carry it; older ones keep their old, lock-free terms.
         _ensure_column(conn, "invoices", "locks", "INTEGER NOT NULL DEFAULT 0")
         _ensure_column(conn, "debts", "last_warned_at", "TEXT")
+        # Traffic given free on top of what a festival receipt paid for.
+        _ensure_column(conn, "topup_requests", "bonus_gb", "REAL NOT NULL DEFAULT 0")
+        # A won code taken down by the superadmin: hidden and no longer
+        # enterable, but kept, since it is what stops its winner winning twice.
+        _ensure_column(conn, "gift_codes", "deleted", "INTEGER NOT NULL DEFAULT 0")
+        # A condition on a code: the person entering it must have a panel with
+        # at least this much traffic left. 0 for none.
+        _ensure_column(conn, "gift_codes", "min_gb", "REAL NOT NULL DEFAULT 0")
+        # The most traffic left on any of their panels when they entered it.
+        _ensure_column(conn, "gift_code_log", "best_gb", "REAL")
+
+        # Codes entered before the log existed: their winners and late arrivals.
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO gift_code_log (code, telegram_id, first_at, last_at, outcome)
+            SELECT code, redeemed_by, redeemed_at, redeemed_at, 'won'
+            FROM gift_codes WHERE redeemed_by IS NOT NULL
+            """
+        )
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO gift_code_log (code, telegram_id, first_at, last_at, outcome)
+            SELECT code, telegram_id, attempted_at, attempted_at, 'late' FROM gift_code_attempts
+            """
+        )
 
     # Outside the transaction above: it opens its own connection.
     backfill_sales_from_requests()
@@ -264,6 +331,7 @@ class TopupRequest:
     reviewed_at: str | None
     kind: str = "topup"
     invoice_id: int | None = None
+    bonus_gb: float = 0
 
 
 def create_request(
@@ -275,6 +343,7 @@ def create_request(
     receipt_path: str,
     kind: str = "topup",
     invoice_id: int | None = None,
+    bonus_gb: float = 0,
 ) -> int:
     now = datetime.now(timezone.utc).isoformat()
     with _connect() as conn:
@@ -282,8 +351,8 @@ def create_request(
             """
             INSERT INTO topup_requests
                 (admin_telegram_id, admin_username, requested_gb, toman_amount, receipt_path,
-                 status, created_at, kind, invoice_id)
-            VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?)
+                 status, created_at, kind, invoice_id, bonus_gb)
+            VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)
             """,
             (
                 admin_telegram_id,
@@ -294,6 +363,7 @@ def create_request(
                 now,
                 kind,
                 invoice_id,
+                bonus_gb,
             ),
         )
         return cur.lastrowid
@@ -1120,6 +1190,231 @@ def get_tutorial(tutorial_id: int) -> Tutorial | None:
             "SELECT * FROM tutorials WHERE id = ?", (tutorial_id,)
         ).fetchone()
         return Tutorial(**dict(row)) if row else None
+
+
+# ------------------------------------------------------------------ festival
+
+
+def count_festival_requests(telegram_id: int, since: str, status: str) -> int:
+    """Festival purchases this person made since the festival started, by status."""
+    with _connect() as conn:
+        row = conn.execute(
+            """
+            SELECT COUNT(*) AS n FROM topup_requests
+            WHERE kind = 'festival' AND admin_telegram_id = ? AND status = ? AND created_at >= ?
+            """,
+            (telegram_id, status, since),
+        ).fetchone()
+        return row["n"]
+
+
+def festival_totals(since: str) -> dict:
+    """What the festival has sold and given away so far, for the superadmin."""
+    with _connect() as conn:
+        bought = conn.execute(
+            """
+            SELECT COUNT(*) AS n, COALESCE(SUM(bonus_gb), 0) AS bonus,
+                   COUNT(DISTINCT admin_telegram_id) AS people
+            FROM topup_requests
+            WHERE kind = 'festival' AND status = 'approved' AND created_at >= ?
+            """,
+            (since,),
+        ).fetchone()
+        pending = conn.execute(
+            """
+            SELECT COUNT(*) AS n FROM topup_requests
+            WHERE kind = 'festival' AND status = 'pending' AND created_at >= ?
+            """,
+            (since,),
+        ).fetchone()
+        codes = conn.execute(
+            """
+            SELECT COUNT(*) AS total,
+                   COALESCE(SUM(CASE WHEN redeemed_by IS NOT NULL THEN 1 ELSE 0 END), 0) AS used,
+                   COALESCE(SUM(CASE WHEN username IS NOT NULL THEN gb ELSE 0 END), 0) AS gb
+            FROM gift_codes
+            """
+        ).fetchone()
+    return {
+        "purchases": bought["n"],
+        "people": bought["people"],
+        "bonus_gb": bought["bonus"],
+        "pending": pending["n"],
+        "codes": codes["total"],
+        "codes_used": codes["used"],
+        "codes_gb": codes["gb"],
+    }
+
+
+def create_gift_code(code: str, gb: float, created_by: int, min_gb: float = 0) -> bool:
+    """False if a code with this name already exists."""
+    try:
+        with _connect() as conn:
+            conn.execute(
+                "INSERT INTO gift_codes (code, gb, created_at, created_by, min_gb) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (code, gb, datetime.now(timezone.utc).isoformat(), created_by, min_gb),
+            )
+        return True
+    except sqlite3.IntegrityError:
+        return False
+
+
+def get_gift_code(code: str) -> dict | None:
+    with _connect() as conn:
+        row = conn.execute("SELECT * FROM gift_codes WHERE code = ?", (code,)).fetchone()
+        return dict(row) if row else None
+
+
+def list_gift_codes(limit: int = 60) -> list[dict]:
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM gift_codes WHERE deleted = 0 ORDER BY created_at DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def delete_gift_code(code: str) -> bool:
+    """Take a code down so nobody can enter it any more. One nobody has won is
+    removed outright; a won one is only hidden (see the deleted column)."""
+    with _connect() as conn:
+        cur = conn.execute(
+            "DELETE FROM gift_codes WHERE code = ? AND redeemed_by IS NULL", (code,)
+        )
+        if cur.rowcount == 1:
+            return True
+        cur = conn.execute(
+            "UPDATE gift_codes SET deleted = 1 WHERE code = ? AND deleted = 0", (code,)
+        )
+        return cur.rowcount == 1
+
+
+def gift_code_won_by(telegram_id: int, since: str) -> dict | None:
+    """The code this person won during the festival, if any."""
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM gift_codes WHERE redeemed_by = ? AND redeemed_at >= ? "
+            "ORDER BY redeemed_at LIMIT 1",
+            (telegram_id, since),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def claim_gift_code(code: str, telegram_id: int, since: str) -> str:
+    """Make this code theirs if nobody has it yet and they have won none.
+
+    One UPDATE, so two people sending the same code at the same moment can't
+    both win it: SQLite runs writes one at a time, and only the first finds it
+    unclaimed. Returns "ok"; "invalid" (no such code); "taken" (someone else
+    won it); "mine" (they won this one already); "already" (they won another).
+    """
+    now = datetime.now(timezone.utc).isoformat()
+    with _connect() as conn:
+        cur = conn.execute(
+            """
+            UPDATE gift_codes SET redeemed_by = ?, redeemed_at = ?
+            WHERE code = ? AND redeemed_by IS NULL AND deleted = 0
+              AND NOT EXISTS (
+                  SELECT 1 FROM gift_codes WHERE redeemed_by = ? AND redeemed_at >= ?
+              )
+            """,
+            (telegram_id, now, code, telegram_id, since),
+        )
+        if cur.rowcount == 1:
+            return "ok"
+        row = conn.execute(
+            "SELECT redeemed_by, deleted FROM gift_codes WHERE code = ?", (code,)
+        ).fetchone()
+    if row is None or row["deleted"]:
+        return "invalid"
+    if row["redeemed_by"] == telegram_id:
+        return "mine"
+    if row["redeemed_by"] is None:
+        return "already"
+    return "taken"
+
+
+def set_gift_code_panel(code: str, username: str | None) -> bool:
+    """Record (or, with None, undo) which panel a won code was credited to.
+    Setting it only succeeds once, so a double tap can't credit twice."""
+    with _connect() as conn:
+        if username is None:
+            conn.execute("UPDATE gift_codes SET username = NULL WHERE code = ?", (code,))
+            return True
+        cur = conn.execute(
+            "UPDATE gift_codes SET username = ? WHERE code = ? AND username IS NULL",
+            (username, code),
+        )
+        return cur.rowcount == 1
+
+
+def log_code_attempt(
+    code: str,
+    telegram_id: int,
+    name: str | None,
+    outcome: str,
+    debt: int = 0,
+    best_gb: float | None = None,
+) -> int:
+    """Note that this person entered this code, with how it went, and return
+    where they came among everyone who entered it (1 for the first). Entering
+    it again keeps their place and updates the outcome — except a win, which
+    nothing after it replaces.
+
+    outcome: "won", "already" (had won another code), or the reasons it was
+    refused joined with "+": "late" (someone had it already), "debt" (unpaid
+    bills), "low" (no panel with the code's minimum traffic left).
+    """
+    now = datetime.now(timezone.utc).isoformat()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO gift_code_log
+                (code, telegram_id, name, first_at, last_at, outcome, debt, tries, best_gb)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
+            ON CONFLICT(code, telegram_id) DO UPDATE SET
+                name = COALESCE(excluded.name, name),
+                last_at = excluded.last_at,
+                outcome = CASE WHEN outcome = 'won' THEN outcome ELSE excluded.outcome END,
+                debt = excluded.debt,
+                best_gb = COALESCE(excluded.best_gb, best_gb),
+                tries = tries + 1
+            """,
+            (code, telegram_id, name, now, now, outcome, debt, best_gb),
+        )
+        row = conn.execute(
+            """
+            SELECT COUNT(*) AS n FROM gift_code_log
+            WHERE code = ? AND first_at <= (
+                SELECT first_at FROM gift_code_log WHERE code = ? AND telegram_id = ?
+            )
+            """,
+            (code, code, telegram_id),
+        ).fetchone()
+    return row["n"]
+
+
+def code_log(code: str) -> list[dict]:
+    """Everyone who entered a code, in the order they first did."""
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT l.*, u.username AS tg_username, u.full_name AS tg_name
+            FROM gift_code_log l LEFT JOIN bot_users u ON u.telegram_id = l.telegram_id
+            WHERE l.code = ? ORDER BY l.first_at
+            """,
+            (code,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def code_log_counts() -> dict[str, int]:
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT code, COUNT(*) AS n FROM gift_code_log GROUP BY code"
+        ).fetchall()
+        return {r["code"]: r["n"] for r in rows}
 
 
 # ---- panels resellers asked for, made once paid (bot/subpanels.py) ----------

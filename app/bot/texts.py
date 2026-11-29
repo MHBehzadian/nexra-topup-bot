@@ -491,6 +491,7 @@ KIND_LABELS = {
     "wallet": "شارژ کیف پول",
     "settlement": "تسویه هفتگی",
     "invoice": "پرداخت فاکتور",
+    "festival": "خرید جشنواره",
 }
 STATUS_LABELS = {
     "pending": "در انتظار ⏳",
@@ -661,7 +662,7 @@ BTN_LOGIN_WITH_VPN = "🌐 ورود به پنل با VPN"
 BTN_LOGIN_WITHOUT_VPN = "📶 ورود به پنل بدون VPN"
 PANEL_LOGIN_TEXT = (
     "🔐 <b>ورود به پنل</b>\n"
-    "━━━━━━━━━━━━━━━\n"
+    "\n"
     "بسته به اینکه VPN شما روشن است یا خیر، یکی از دو گزینه‌ی زیر را انتخاب کنید.\n"
     "هر دو به یک پنل وصل می‌شوند و نام کاربری و رمز یکسانی دارند.\n\n"
     "اگر یکی باز نشد، دیگری را امتحان کنید."
@@ -720,8 +721,15 @@ INVALID_SUBPANEL_USERNAME = (
     "و طول آن باید بین ۳ تا ۳۲ کاراکتر باشد. لطفاً دوباره وارد نمایید:"
 )
 SUBPANEL_USERNAME_TAKEN = "⚠️ این نام کاربری قبلاً گرفته شده است. لطفاً نام دیگری وارد نمایید:"
-ASK_SUBPANEL_PASSWORD = "🔑 رمز عبور پنل جدید را وارد نمایید (بین ۶ تا ۶۴ کاراکتر، بدون فاصله):"
-INVALID_SUBPANEL_PASSWORD = "⚠️ رمز عبور باید بین ۶ تا ۶۴ کاراکتر و بدون فاصله باشد. لطفاً دوباره وارد نمایید:"
+ASK_SUBPANEL_PASSWORD = (
+    "🔑 رمز عبور پنل جدید را وارد نمایید:\n"
+    "حداقل ۶ کاراکتر، با حروف انگلیسی و عدد (هر دو)، بدون فاصله."
+)
+INVALID_SUBPANEL_PASSWORD = (
+    "⚠️ رمز عبور قابل قبول نیست.\n"
+    "باید حداقل ۶ کاراکتر باشد و هم حرف انگلیسی و هم عدد داشته باشد (مثلاً nexra2026)، بدون فاصله.\n"
+    "لطفاً دوباره وارد نمایید:"
+)
 SUBPANEL_SOURCE_LOCKED = (
     "⛔️ پنل «{source}» مسدود، غیرفعال یا منقضی است و نمی‌توان از حجم آن پنل جدید ساخت."
 )
@@ -828,7 +836,7 @@ WHEN_DAYS_AGO = "{days} روز پیش"
 
 BILLS_SUMMARY = (
     "🧾 <b>فاکتورهای باز</b>\n"
-    "━━━━━━━━━━━━━━━\n"
+    "\n"
     "💰 جمع کل: <b>{total:,}</b> تومان\n"
     "👥 {customers} مشتری · {count} مورد\n"
     "⏰ سررسید گذشته: {overdue_count} مورد ({overdue_total:,} تومان)"
@@ -862,7 +870,7 @@ MY_BILLS_SUMMARY = (
 # --- a panel locked for non-payment ---
 SUSPENDED_NOTICE = (
     "⛔️ <b>پنل شما مسدود شد</b>\n"
-    "━━━━━━━━━━━━━━━\n"
+    "\n"
     "متأسفانه پنل شما به علت عدم پرداخت فاکتور پرداخت هفتگی مسدود شد "
     "و تا پرداخت، ورود به پنل ممکن نیست.\n\n"
     "💰 جمع بدهی: <b>{total:,}</b> تومان · {count} مورد\n\n"
@@ -882,7 +890,7 @@ BTN_SHOW_ALL_BILLS = "🧾 نمایش همه فاکتورها"
 # the lock is explained wherever they look, not only in a notice they missed.
 SUSPENDED_REMINDER = (
     "⛔️ <b>پنل شما مسدود است</b>\n"
-    "━━━━━━━━━━━━━━━\n"
+    "\n"
     "پنل «{panels}» به علت عدم پرداخت فاکتور پرداخت هفتگی مسدود شده است، "
     "به همین دلیل ورود با رمز قبلی ممکن نیست.\n\n"
     "پس از پرداخت، دسترسی پنل با همان رمز قبلی به‌صورت خودکار برمی‌گردد."
@@ -893,7 +901,7 @@ SUSPENDED_CANNOT_CHANGE_PASSWORD = (
 # Sent ahead of a lock, at each of the hours in enforcement.WARNING_HOURS.
 LOCK_WARNING = (
     "⚠️ <b>هشدار مسدود شدن پنل</b>\n"
-    "━━━━━━━━━━━━━━━\n"
+    "\n"
     "فاکتور پرداخت هفتگی شما هنوز پرداخت نشده است.\n\n"
     "▪️ پنل: {panels}\n"
     "💰 مبلغ بدهی: <b>{amount:,}</b> تومان\n\n"
@@ -913,13 +921,13 @@ LOCK_DEADLINE_DAYS = "<b>{when}</b> (حدود {days} روز دیگر)"
 BTN_PAY_ALL_BILLS = "💳 پرداخت همه فاکتورها"
 UNSUSPENDED_NOTICE = (
     "✅ <b>پنل شما باز شد</b>\n"
-    "━━━━━━━━━━━━━━━\n"
+    "\n"
     "پرداخت شما ثبت شد و دسترسی پنل‌تان برقرار است.\n"
     "از همراهی شما سپاسگزاریم."
 )
 PAY_ALL_INSTRUCTIONS = (
     "💳 <b>پرداخت همه فاکتورها</b>\n"
-    "━━━━━━━━━━━━━━━\n"
+    "\n"
     "💰 مبلغ کل: <b>{amount:,}</b> تومان · {count} مورد\n\n"
     "لطفاً مبلغ بالا را به شماره کارت زیر واریز کنید و سپس عکس رسید را ارسال نمایید:\n\n"
     "💳 <code>{card_number}</code>\n\n"
@@ -1025,7 +1033,7 @@ MY_BILL_WEEKLY = (
 # the billing system itself, the same voice as the automatic reminders.
 NONPAYMENT_WARNING = (
     "🔔 <b>اطلاعیه‌ی سیستم — عدم پرداخت</b>\n"
-    "━━━━━━━━━━━━━━━\n"
+    "\n"
     "{subject}\n"
     "💰 مبلغ بدهی: <b>{amount:,}</b> تومان\n"
     "{days_line}\n\n"
@@ -1134,14 +1142,14 @@ BILL_NOTICE_NOT_DELIVERED = "⚠️ پیام به مشتری تحویل نشد (
 
 # --- the week's sales ---
 BTN_SALES_REPORT = "📈 فروش ۷ روز اخیر"
-SALES_HEADER = "📈 <b>فروش ۷ روز گذشته</b>\n━━━━━━━━━━━━━━━\n"
+SALES_HEADER = "📈 <b>فروش ۷ روز گذشته</b>\n\n"
 SALES_DAY_LINE = (
     "▫️ <b>{day}</b>\n"
     "     💰 {amount:,} تومان · 📊 {gb:g} گیگ · {count} فروش\n"
 )
 SALES_DAY_EMPTY = "▫️ {day}\n     — بدون فروش\n"
 SALES_FOOTER = (
-    "━━━━━━━━━━━━━━━\n"
+    "\n"
     "💰 جمع هفته: <b>{total:,}</b> تومان\n"
     "📊 مجموع حجم: {gb:g} گیگابایت · {count} فروش\n"
     "🧮 میانگین روزانه: {average:,} تومان\n"
@@ -1156,6 +1164,7 @@ SALES_METHOD_LABELS = {
     "deduct": "کسر دستی",
     "settlement": "تسویه‌ی هفتگی",
     "wallet_charge": "شارژ کیف پول",
+    "gift": "هدیه جشنواره",
 }
 SALES_EMPTY = "📈 در ۷ روز گذشته فروشی ثبت نشده است."
 SALES_NONE_THIS_WEEK = "▫️ در این ۷ روز فروشی ثبت نشده است.\n"
@@ -1163,11 +1172,11 @@ SALES_NONE_THIS_WEEK = "▫️ در این ۷ روز فروشی ثبت نشده 
 SALES_SETTLED_HEADER = "\n💵 <b>تسویه‌های هفتگی دریافت‌شده</b>\n"
 SALES_SETTLED_LINE = "▫️ {day} · <b>{username}</b> · {amount:,} تومان\n"
 SALES_SETTLED_MORE = "     … و {count} پرداخت دیگر\n"
-SALES_SETTLED_TOTAL = "━━━━━━━━━━━━━━━\n💰 جمع تسویه‌ها: <b>{total:,}</b> تومان · {count} پرداخت\n"
+SALES_SETTLED_TOTAL = "\n💰 جمع تسویه‌ها: <b>{total:,}</b> تومان · {count} پرداخت\n"
 
 # --- the nightly summary ---
 BTN_DIGEST = "📋 خلاصه‌ی امروز"
-DIGEST_HEADER = "📋 <b>خلاصه‌ی امروز</b> · {day}\n━━━━━━━━━━━━━━━\n"
+DIGEST_HEADER = "📋 <b>خلاصه‌ی امروز</b> · {day}\n\n"
 DIGEST_SALES = "💰 فروش امروز: <b>{amount:,}</b> تومان · {gb:g} گیگ · {count} فروش\n"
 DIGEST_NO_SALES = "💰 فروش امروز: بدون فروش\n"
 DIGEST_SALES_METHODS = "🧾 روش پرداخت: {methods}\n"
@@ -1203,10 +1212,10 @@ DIGEST_PANELS_UNAVAILABLE = "\n📉 وضعیت پنل‌ها در دسترس ن�
 BTN_PANEL_HISTORY = "📜 تاریخچه‌ی شارژ"
 BTN_HISTORY = "📜 تاریخچه"
 ASK_HISTORY_USERNAME = "📜 نام کاربری پنل را وارد نمایید:"
-HISTORY_HEADER = "📜 <b>تاریخچه‌ی شارژ پنل «{username}»</b>\n━━━━━━━━━━━━━━━\n"
+HISTORY_HEADER = "📜 <b>تاریخچه‌ی شارژ پنل «{username}»</b>\n\n"
 HISTORY_LINE = "▫️ <b>{day}</b>\n     ‎{gb:+g} گیگ · {method} · {amount:,} تومان\n"
 HISTORY_LINE_FREE = "▫️ <b>{day}</b>\n     ‎{gb:+g} گیگ · {method}\n"
-HISTORY_FOOTER = "━━━━━━━━━━━━━━━\n📊 مجموع: {gb:g} گیگابایت در {count} نوبت"
+HISTORY_FOOTER = "\n📊 مجموع: {gb:g} گیگابایت در {count} نوبت"
 HISTORY_EMPTY = "📜 برای پنل «{username}» تا کنون شارژی ثبت نشده است."
 
 # --- acting on a customer, not on each separate debt ---
@@ -1218,10 +1227,226 @@ WARN_ITEM_INVOICE = "▫️ فاکتور #{id} — {amount:,} تومان\n     {
 WARN_ITEM_WEEKLY = "▫️ پرداخت هفتگی · {username} — {amount:,} تومان\n     {timing}\n"
 NONPAYMENT_WARNING_MULTI = (
     "🔔 <b>اطلاعیه‌ی سیستم — عدم پرداخت</b>\n"
-    "━━━━━━━━━━━━━━━\n"
+    "\n"
     "{items}"
-    "━━━━━━━━━━━━━━━\n"
+    "\n"
     "💰 جمع بدهی: <b>{total:,}</b> تومان\n\n"
     "⛔️ در صورت عدم پرداخت، {service} شما به‌صورت خودکار معلق خواهد شد.\n"
     "برای جلوگیری از تعلیق، از دکمه‌های زیر اقدام به پرداخت نمایید."
 )
+
+# --- Black Friday festival (customers) ---
+BTN_FESTIVAL = "🔥 جشنواره بلک فرایدی"
+BTN_FESTIVAL_CODE = "🎁 وارد کردن کد هدیه"
+BTN_FESTIVAL_OFFER = "⚡️ شارژ پنل با ۱۵۰۰ گیگ شارژ هدیه"
+BTN_FESTIVAL_CONTINUE = "ادامه"
+FESTIVAL_MENU = (
+    "🔥 <b>جشنواره بلک فرایدی</b>\n"
+    "\n"
+    "⏳ زمان باقی‌مانده:\n"
+    "<b>{days}</b> روز و <b>{hours}</b> ساعت و <b>{minutes}</b> دقیقه و <b>{seconds}</b> ثانیه\n"
+    "تا پایان جشنواره بلک فرایدی\n\n"
+    "یکی از گزینه‌های زیر را انتخاب نمایید:"
+)
+FESTIVAL_OVER = "⌛️ جشنواره بلک فرایدی به پایان رسیده است."
+FESTIVAL_PANELS_ONLY = "⚠️ جشنواره بلک فرایدی مخصوص همکارانی است که پنل فعال دارند."
+FESTIVAL_ASK_CODE = "🎁 کد هدیه را وارد نمایید:"
+FESTIVAL_CODE_INVALID = "❌ کد وارد شده معتبر نیست."
+FESTIVAL_CODE_TAKEN = (
+    "😕 <b>متأسفانه به شما تعلق نگرفت</b>\n\n"
+    "شما <b>{place}</b> نفری بودید که این کد را وارد کردید.\n"
+    "هدیه‌ی این کد به برنده‌اش رسیده است.\n\n"
+    "🔥 کدهای بعدی را از دست ندهید!"
+)
+# Ordinals for the late: "the 2nd", "the 3rd"… Past the tenth, a number.
+FESTIVAL_PLACES = (
+    "اولین", "دومین", "سومین", "چهارمین", "پنجمین",
+    "ششمین", "هفتمین", "هشتمین", "نهمین", "دهمین",
+)
+FESTIVAL_PLACE_N = "{n}اُمین"
+FESTIVAL_CODE_ALREADY = "⚠️ شما قبلاً از کد هدیه استفاده کرده‌اید؛ هر نفر فقط یک بار می‌تواند کد هدیه دریافت کند."
+FESTIVAL_CODE_WON = (
+    "🎉 <b>تبریک!</b>\n"
+    "شما برنده‌ی این کد هدیه شدید.\n\n"
+    "🎁 هدیه‌ی شما: <b>{gb:g} گیگابایت</b>"
+)
+FESTIVAL_CODE_PICK_PANEL = "🎁 هدیه به کدام پنل شارژ شود؟"
+FESTIVAL_CODE_CREDITED = (
+    "🎉 <b>تبریک! شما برنده‌ی کد هدیه شدید</b>\n\n"
+    "🎁 هدیه: <b>{gb:g} گیگابایت</b>\n"
+    "▪️ پنل: {username}\n"
+    "📊 موجودی جدید: <b>{new_gb:.2f}</b> گیگابایت\n"
+    "\n"
+    "🔥 جشنواره بلک فرایدی نکسرا"
+)
+FESTIVAL_CODE_FAILED = "⚠️ شارژ هدیه انجام نشد ({error}). کد برای شما محفوظ است؛ کمی بعد دوباره «وارد کردن کد هدیه» را بزنید."
+FESTIVAL_OFFER = (
+    "🔥 <b>پیشنهاد ویژه‌ی جشنواره بلک فرایدی</b>\n"
+    "\n"
+    "خرید <b>{gb:,}</b> گیگابایت حجم برای پنل به همراه <b>{bonus:,} GB</b> حجم هدیه "
+    "مخصوص جشنواره بلک فرای دی\n\n"
+    "💰 مبلغ: <b>{price:,}</b> تومان"
+)
+FESTIVAL_LIMIT = "⚠️ سقف استفاده‌ی شما از جشنواره پر شده است."
+FESTIVAL_PENDING = "⏳ رسید خرید قبلی شما از جشنواره در حال بررسی است؛ پس از تأیید آن می‌توانید دوباره خرید کنید."
+FESTIVAL_DEBTS_FIRST = (
+    "⚠️ برای استفاده از جشنواره باید فاکتورهای شما صفر شود.\n\n"
+    "💰 بدهی فعلی: <b>{total:,}</b> تومان\n"
+    "پس از پرداخت و تأیید، دوباره دکمه‌ی جشنواره را بزنید."
+)
+FESTIVAL_CODE_DEBTS_FIRST = (
+    "⚠️ برای استفاده از کد هدیه باید فاکتورهای شما صفر شود.\n\n"
+    "💰 بدهی فعلی: <b>{total:,}</b> تومان\n"
+    "پس از پرداخت و تأیید، دوباره «وارد کردن کد هدیه» را بزنید."
+)
+FESTIVAL_PICK_PANEL = "⚡️ حجم جشنواره به کدام پنل شارژ شود؟"
+FESTIVAL_CARD_INSTRUCTIONS = (
+    "🔥 <b>خرید جشنواره بلک فرایدی</b>\n"
+    "\n"
+    "▪️ پنل: {username}\n"
+    "📊 حجم: {gb:,} گیگ + {bonus:,} گیگ هدیه\n"
+    "💰 مبلغ: <b>{price:,}</b> تومان\n\n"
+    "لطفاً مبلغ را به شماره کارت زیر واریز نمایید:\n\n"
+    "💳 <code>{card_number}</code>\n\n"
+    "پس از واریز، تصویر رسید را ارسال نمایید."
+)
+FESTIVAL_SUBMITTED = "⏳ رسید خرید جشنواره ثبت شد. پس از تأیید، حجم و هدیه با هم به پنل شما شارژ می‌شود."
+FESTIVAL_APPROVED = (
+    "🔥 خرید جشنواره بلک فرایدی شما تأیید شد.\n"
+    "{gb:g} گیگابایت + {bonus:g} گیگابایت هدیه به پنل «{username}» اضافه شد.\n"
+    "موجودی جدید: {new_balance_gb:.2f} گیگابایت"
+)
+
+# --- Black Friday festival (superadmin) ---
+BTN_FESTIVAL_ADMIN = "🔥 جشنواره"
+FESTIVAL_ADMIN = (
+    "🔥 <b>جشنواره بلک فرایدی</b>\n"
+    "\n"
+    "وضعیت: {status}\n"
+    "⏳ پایان: {ends} (تهران)\n"
+    "🕒 شروع شمارش خریدها: {started}\n\n"
+    "🛒 خریدهای تأییدشده: <b>{purchases}</b> ({people} نفر) · در انتظار: {pending}\n"
+    "🎁 حجم هدیه‌ی خریدها: {bonus_gb:g} گیگ\n"
+    "🎟 کدهای هدیه: {codes_used} از {codes} استفاده شده · {codes_gb:g} گیگ شارژ شده\n\n"
+    "روشن/خاموش کردن و زمان پایان از تنظیمات پنل نکسرا (Black Friday Festival) انجام می‌شود."
+)
+FESTIVAL_STATUS_LIVE = "🟢 فعال"
+FESTIVAL_STATUS_OFF = "⚪️ غیرفعال"
+BTN_GIFT_CODE_RANDOM = "➕ ساخت کد تصادفی"
+BTN_GIFT_CODE_CUSTOM = "✏️ کد دلخواه"
+BTN_GIFT_CODE_LIST = "📋 لیست کدها"
+ASK_GIFT_CODE = "✏️ کد دلخواه را بفرستید (۳ تا ۳۲ حرف انگلیسی، عدد، - یا _):"
+GIFT_CODE_INVALID = "⚠️ کد فقط می‌تواند حرف انگلیسی، عدد، - و _ باشد (۳ تا ۳۲ کاراکتر)."
+GIFT_CODE_EXISTS = "⚠️ این کد قبلاً ساخته شده است."
+GIFT_CODE_CREATED = "✅ کد هدیه ساخته شد ({gb:g} گیگ برای برنده):\n\n<code>{code}</code>{cond}"
+GIFT_CODE_COND_SUFFIX = "\n\n📦 شرط (به کاربر گفته نمی‌شود): حداقل {min_gb:g} گیگ حجم در پنل"
+ASK_GIFT_CODE_CONDITION = (
+    "📦 برای این کد شرط حداقل حجم در پنل بگذارم؟\n\n"
+    "این شرط از قبل به کاربر گفته نمی‌شود؛ فقط وقتی کد را بزند و شرط را نداشته باشد "
+    "به او گفته می‌شود (پیش از اینکه بفهمد کد برنده داشته یا نه)."
+)
+BTN_GIFT_CODE_COND_NONE = "بدون شرط"
+BTN_GIFT_CODE_COND_200 = "📦 حداقل ۲۰۰ گیگ"
+BTN_GIFT_CODE_COND_OTHER = "✏️ مقدار دیگر"
+ASK_GIFT_CODE_MIN_GB = "📦 حداقل حجم باقی‌مانده در پنل (گیگابایت) را بفرستید:"
+INVALID_GIFT_CODE_MIN_GB = "⚠️ یک عدد بزرگ‌تر از صفر بفرستید (مثلاً 200)."
+GIFT_CODE_LINE_COND = " · 📦≥{min_gb:g}"
+FESTIVAL_CODE_UNMET = (
+    "⛔️ <b>شما نمی‌توانید از این کد استفاده کنید</b>\n\n"
+    "به این دلیل:\n"
+    "{conditions}\n"
+    "پس از برطرف کردن، دوباره کد را وارد کنید."
+)
+FESTIVAL_COND_DEBT = "💳 صفر بودن فاکتورها (بدهی فعلی: {total:,} تومان)\n"
+FESTIVAL_COND_MIN_GB = "📦 داشتن حداقل {min_gb:g} گیگابایت حجم در پنل\n"
+GIFT_CODES_EMPTY = "📋 هنوز کد هدیه‌ای ساخته نشده است."
+GIFT_CODES_HEADER = "📋 <b>کدهای هدیه</b>\n\n"
+GIFT_CODE_LINE_FREE = "▫️ <code>{code}</code> — 🟢 استفاده نشده{tried}\n"
+GIFT_CODE_LINE_WON = "▫️ <code>{code}</code> — 🎁 {who} → {panel}{tried}\n"
+GIFT_CODE_LINE_TRIED = " · 👥 {count} نفر"
+GIFT_CODES_REPORT_HINT = "\n📊 برای دیدن اینکه چه کسانی هر کد را زدند، روی کد بزنید:"
+GIFT_CODE_REPORT_HEADER = "📊 <b>گزارش کد</b> <code>{code}</code>\n👥 {count} نفر این کد را وارد کردند\n\n"
+GIFT_CODE_REPORT_EMPTY = "📊 کد <code>{code}</code> را هنوز کسی وارد نکرده است."
+GIFT_CODE_REPORT_LINE = "{n}. {icon} <b>{name}</b> {ident} — {time}\n      {reason}\n"
+GIFT_CODE_REPORT_MORE = "… و {count} نفر دیگر\n"
+# Each reason an entry got (or didn't get) the gift; several are joined.
+GIFT_CODE_REASONS = {
+    "won": ("🏆", "برنده شد → پنل {panel}"),
+    "late": ("⏱", "دیر رسید؛ کد قبلاً برنده داشت"),
+    "debt": ("💳", "بدهی داشت ({debt:,} تومان)"),
+    "low": ("📦", "حجم پنلش کمتر از {min_gb:g} گیگ بود ({best_gb})"),
+    "already": ("🔁", "قبلاً کد هدیه‌ی دیگری برده بود"),
+}
+GIFT_CODE_REASON_JOIN = "؛ "
+GIFT_CODE_BEST_GB = "بیشترین: {gb:.0f} گیگ"
+GIFT_CODE_REPORT_TRIES = " · {tries} بار زد"
+GIFT_CODE_PANEL_PENDING = "پنل انتخاب نشده"
+BTN_GIFT_CODE_DELETE = "🗑 حذف کد"
+BTN_GIFT_CODE_CONFIRM_DELETE = "🗑 بله، حذف شود"
+GIFT_CODES_DELETE_PICK = "🗑 کدام کد حذف شود؟\n🟢 استفاده نشده · 🎁 برنده داشته"
+GIFT_CODE_CONFIRM_DELETE = (
+    "🗑 کد <code>{code}</code> حذف شود؟\n"
+    "بعد از حذف، وارد کردن این کد در ربات «نامعتبر» می‌شود."
+)
+GIFT_CODE_CONFIRM_DELETE_WON = (
+    "🗑 کد <code>{code}</code> حذف شود؟\n"
+    "این کد برنده داشته؛ هدیه‌ی برنده سر جایش می‌ماند و فقط کد از لیست حذف و غیرقابل استفاده می‌شود."
+)
+GIFT_CODE_DELETED = "🗑 کد <code>{code}</code> حذف شد."
+GIFT_CODE_NOT_DELETED = "این کد قبلاً حذف شده یا وجود ندارد."
+GIFT_CODE_DELETE_KEPT = "↩️ کد حذف نشد."
+# Only the winner's name, so it can be posted to the channel as it is.
+FESTIVAL_CODE_WON_NOTIFY = (
+    "🏆 <b>برنده‌ی کد هدیه‌ی جشنواره بلک فرایدی</b>\n\n"
+    "🎉 {name}\n\n"
+    "⏰ زمان وارد کردن کد: ساعت {time} به وقت ایران\n"
+    "📅 {date}\n"
+    "🎁 هدیه: {gb:g} گیگابایت به حجم پنل اضافه شد\n\n"
+    "@NexraGroup"
+)
+
+# --- announcements with a button (any time, not only the festival) ---
+BTN_ANNOUNCE = "📢 پیام دکمه‌دار"
+BTN_ANNOUNCE_FESTIVAL = "ورود به جشنواره"
+ASK_ANNOUNCE_CONTENT = (
+    "📢 پیام را بفرستید: متن، یا عکس / ویدیو / گیف با کپشن.\n"
+    "ایموجی پریمیوم، متن پررنگ و لینک همان‌طور که نوشته‌اید ارسال می‌شوند.\n\n"
+    "🔒 چیزی برای کسی ارسال نمی‌شود: اول فقط پیش‌نمایش برای خود شما می‌آید و "
+    "ارسال در ربات یا کانال هر کدام جدا تأیید می‌خواهد."
+)
+ASK_ANNOUNCE_BUTTON = (
+    "🔘 دکمه‌ی زیر پیام چه باشد؟\n\n"
+    "زدن دکمه ربات را برای کاربر دوباره استارت می‌کند (منو تازه می‌شود و اگر جشنواره فعال باشد، "
+    "صفحه‌ی جشنواره هم باز می‌شود)."
+)
+BTN_ANNOUNCE_PRESET = "🔥 «ورود به جشنواره»"
+BTN_ANNOUNCE_CUSTOM = "✏️ متن دلخواه"
+BTN_ANNOUNCE_NONE = "بدون دکمه"
+ASK_ANNOUNCE_LABEL = (
+    "✏️ متن دکمه را بفرستید.\n"
+    "اگر اول متن یک ایموجی پریمیوم بگذارید، همان ایموجی آیکون دکمه می‌شود."
+)
+ANNOUNCE_LABEL_INVALID = "⚠️ متن دکمه خالی یا خیلی بلند است (حداکثر ۶۴ کاراکتر)."
+ANNOUNCE_PREVIEW = (
+    "👆 این پیش‌نمایش (ارسال تستی به پی‌وی شما) دقیقاً همان چیزی است که ارسال می‌شود.\n"
+    "کجا ارسال شود؟"
+)
+BTN_ANNOUNCE_TO_BOT = "🤖 ارسال در ربات"
+BTN_ANNOUNCE_TO_CHANNEL = "📢 ارسال در کانال"
+BTN_ANNOUNCE_TEST = "🧪 ارسال تستی دوباره"
+BTN_ANNOUNCE_DISCARD = "🗑 حذف پیش‌نویس"
+BTN_ANNOUNCE_CONFIRM = "✅ بله، ارسال کن"
+BTN_ANNOUNCE_CHANGE_CHANNEL = "✏️ کانال دیگر"
+BTN_ANNOUNCE_BACK = "↩️ برگشت"
+ANNOUNCE_CONFIRM_BOT = "🤖 پیام برای {count:,} کاربر ربات ارسال شود؟"
+ANNOUNCE_CONFIRM_CHANNEL = "📢 پیام در کانال {channel} ارسال شود؟"
+ASK_ANNOUNCE_CHANNEL = "📢 آیدی کانال را بفرستید (مثلاً @mychannel). ربات باید ادمین کانال باشد."
+ANNOUNCE_SENDING = "⏳ در حال ارسال…"
+ANNOUNCE_BOT_DONE = "🤖 پیام در ربات ارسال شد.\n✅ موفق: {sent:,}\n❌ ناموفق: {failed:,}"
+ANNOUNCE_CHANNEL_DONE = "📢 پیام در کانال {channel} ارسال شد."
+ANNOUNCE_CHANNEL_FAILED = "⚠️ ارسال در کانال {channel} انجام نشد: {error}\nمطمئن شوید ربات ادمین کانال است و اجازه‌ی ارسال پیام دارد."
+ANNOUNCE_EXPIRED = "این پیش‌نویس دیگر در دسترس نیست؛ دوباره «پیام دکمه‌دار» را بزنید."
+ANNOUNCE_GOT = "✅ دریافت شد."
+ANNOUNCE_ALREADY_SENT = "این پیش‌نویس قبلاً همین‌جا ارسال شده است."
+ANNOUNCE_DISCARDED = "🗑 پیش‌نویس حذف شد."
+ANNOUNCE_UNSUPPORTED = "⚠️ این نوع پیام پشتیبانی نمی‌شود؛ متن، عکس، ویدیو، گیف یا فایل بفرستید."

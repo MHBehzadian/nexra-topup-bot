@@ -22,6 +22,7 @@ from .routers import all_routers
 from .auto_approve import run_auto_approver
 from .backups import run_backup_scheduler
 from .digest import run_digest_scheduler
+from .festival import run_festival_watcher
 from .forecast import run_forecast_scheduler
 from .server_fees import run_server_fee_scheduler
 from .warnings import run_warning_scanner
@@ -90,6 +91,7 @@ async def run() -> None:
         asyncio.create_task(run_auto_approver(bot)),
         asyncio.create_task(run_digest_scheduler(bot)),
         asyncio.create_task(run_server_fee_scheduler(bot)),
+        asyncio.create_task(run_festival_watcher(bot)),
     ]
     management = await api.start(bot)
     try:

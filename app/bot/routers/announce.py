@@ -31,9 +31,11 @@ router = Router(name="announce")
 router.message.filter(SuperadminFilter())
 router.callback_query.filter(SuperadminFilter())
 
-# /start payload of every announcement button: start.py opens the festival for
-# it while one is running, and otherwise just the menu.
+# /start payload of an announcement button: start.py opens the festival for
+# "go" while one is running (otherwise just the menu), and the profit
+# calculator's invitation for "offer".
 START_PAYLOAD = "go"
+CALC_PAYLOAD = "offer"
 
 _CHANNEL_KEY = "announce_channel"
 _CHANNEL_RE = re.compile(r"^(@[A-Za-z0-9_]{4,32}|-100\d{5,20})$")
@@ -51,7 +53,7 @@ async def _markup(bot: Bot, draft: dict):
     if draft["label"] is None:
         return None
     me = await bot.me()
-    url = f"https://t.me/{me.username}?start={START_PAYLOAD}"
+    url = f"https://t.me/{me.username}?start={draft.get('payload', START_PAYLOAD)}"
     return keyboards.announce_post_kb(url, draft["label"], draft["emoji"])
 
 
@@ -114,6 +116,9 @@ async def chose_button(call: CallbackQuery, state: FSMContext, bot: Bot) -> None
         return
     if kind == "preset":
         draft["label"], draft["emoji"] = texts.BTN_ANNOUNCE_FESTIVAL, "preset"
+    elif kind == "calc":
+        draft["label"], draft["emoji"] = texts.BTN_CALC_START, "calc"
+        draft["payload"] = CALC_PAYLOAD
     else:
         draft["label"], draft["emoji"] = None, None
     await call.message.edit_reply_markup(reply_markup=None)

@@ -65,6 +65,8 @@ async def start(message: Message, bot: Bot, command: CommandObject, state: FSMCo
         # /start is a reset, so it also drops whichever section they were in.
         forget_section(message.from_user.id)
         await message.answer(texts.SUPERADMIN_WELCOME, reply_markup=keyboards.superadmin_menu_kb())
+        if command.args == "offer":
+            await send_offer(message, asked=True)
         return
 
     # Asked now rather than taken from the last minute's check: a restart is
@@ -89,6 +91,8 @@ async def start(message: Message, bot: Bot, command: CommandObject, state: FSMCo
         )
         if (command.args or "").strip() == "calc":
             await open_calculator(message)
+        elif command.args == "offer":
+            await send_offer(message, asked=True)
         elif not db.has_billing_account(message.from_user.id):
             await send_offer(message)
         return
@@ -105,6 +109,10 @@ async def start(message: Message, bot: Bot, command: CommandObject, state: FSMCo
     # one is running (otherwise the fresh menu above was the whole point).
     if command.args == "go" and festival.is_live():
         await show_festival(message, message.from_user.id)
+    # Came from a post's «بیا با هم حساب کنیم»: the calculator's invitation,
+    # whoever they are.
+    elif command.args == "offer":
+        await send_offer(message, asked=True)
 
 
 async def tell_if_suspended(message: Message) -> None:

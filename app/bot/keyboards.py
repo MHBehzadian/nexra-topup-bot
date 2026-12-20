@@ -727,20 +727,24 @@ def gift_code_confirm_delete_kb(code: str) -> InlineKeyboardMarkup:
 def announce_button_kb(draft: str) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     _b(kb, "BTN_ANNOUNCE_PRESET", callback_data=f"ann_btn:preset:{draft}")
+    _b(kb, "BTN_ANNOUNCE_CALC", callback_data=f"ann_btn:calc:{draft}")
     _b(kb, "BTN_ANNOUNCE_CUSTOM", callback_data=f"ann_btn:custom:{draft}")
     _b(kb, "BTN_ANNOUNCE_NONE", callback_data=f"ann_btn:none:{draft}")
-    kb.adjust(1, 2)
+    kb.adjust(1, 1, 2)
     return kb.as_markup()
 
 
 def announce_post_kb(url: str, label: str | None, emoji: str | None) -> InlineKeyboardMarkup | None:
-    """The button under the post itself. The preset takes its colour and icon
-    from the Nexra panel like any other button; a typed one carries its own."""
+    """The button under the post itself. The presets (festival, calculator)
+    take their colour and icon from the Nexra panel like any other button; a
+    typed one carries its own."""
     if label is None:
         return None
     kb = InlineKeyboardBuilder()
     if emoji == "preset":
         _b(kb, "BTN_ANNOUNCE_FESTIVAL", text=label, url=url)
+    elif emoji == "calc":
+        _b(kb, "BTN_CALC_START", text=label, url=url)
     else:
         kb.button(text=label, url=url, icon_custom_emoji_id=emoji or None)
     return kb.as_markup()

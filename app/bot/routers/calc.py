@@ -144,9 +144,13 @@ def offer_kb() -> InlineKeyboardMarkup:
 # ------------------------------------------------------------------ handlers
 
 
-async def send_offer(message: Message) -> None:
-    """The invitation under /start for someone with no panel."""
+async def send_offer(message: Message, *, asked: bool = False) -> None:
+    """The invitation under /start for someone with no panel, and for anyone
+    who came from a post's «بیا با هم حساب کنیم» button (asked: then they hear
+    why it isn't there rather than nothing)."""
     if calc.price_per_gb() is None:
+        if asked:
+            await message.answer(texts.CALC_UNAVAILABLE)
         return
     await message.answer(texts.CALC_OFFER, reply_markup=offer_kb())
 

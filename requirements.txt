@@ -6,3 +6,6 @@ pydantic-settings==2.14.2
 tzdata==2025.2
 # SSH to the servers sales bots are installed on (and Backhaul monitors read from)
 asyncssh==2.21.1
+# The profit calculator's result image (Persian text needs its libraqm build;
+# the Dockerfile adds FriBiDi, which that build loads at runtime)
+pillow==13.0.0

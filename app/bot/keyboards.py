@@ -75,8 +75,9 @@ def prospect_menu_kb() -> ReplyKeyboardMarkup:
     """Someone we have no business with yet — no panel, never billed. Only the way
     in: no wallet, and so no card number, until there is something to pay."""
     kb = ReplyKeyboardBuilder()
+    _b(kb, "BTN_CALC")
     _b(kb, "BTN_MY_PANELS")
-    kb.adjust(1)
+    kb.adjust(1, 1)
     return kb.as_markup(resize_keyboard=True)
 
 
@@ -85,9 +86,10 @@ def panel_request_kb() -> ReplyKeyboardMarkup:
     panel sit where someone actually looks for them."""
     kb = ReplyKeyboardBuilder()
     _b(kb, "BTN_PARTNERSHIP")
+    _b(kb, "BTN_CALC")
     _b(kb, "BTN_CREATE_PANEL")
     _b(kb, "BTN_BACK")
-    kb.adjust(1, 1, 1)
+    kb.adjust(1, 1, 1, 1)
     return kb.as_markup(resize_keyboard=True)
 
 

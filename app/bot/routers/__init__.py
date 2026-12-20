@@ -1,4 +1,5 @@
 from .start import router as start_router
+from .calc import router as calc_router
 from .topup import router as topup_router
 from .change_password import router as change_password_router
 from .wallet import router as wallet_router
@@ -16,6 +17,7 @@ from .tunnels import router as tunnels_router
 
 all_routers = [
     start_router,
+    calc_router,
     topup_router,
     change_password_router,
     wallet_router,

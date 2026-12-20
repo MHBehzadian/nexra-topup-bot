@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from aiogram import Bot
 from aiohttp import web
 
-from . import auto_approve, bills, customize, sales
+from . import auto_approve, bills, calc, customize, sales
 from .. import db
 from ..config import settings
 
@@ -122,6 +122,9 @@ def _settings_view() -> dict:
         "has_bulk_pin": bool(db.get_setting("bulk_password_pin")),
         "min_gb": settings.min_gb,
         "max_gb": settings.max_gb,
+        # The partnership calculator: a first charge of at least this much
+        # gets the customer's own sales bot set up free.
+        "free_bot_gb": calc.free_bot_gb(),
     }
 
 
@@ -139,6 +142,13 @@ async def put_settings(request: web.Request) -> web.Response:
             return _fail(400, "price_per_gb must be a number")
         if price <= 0:
             return _fail(400, "price_per_gb must be above zero")
+    if "free_bot_gb" in body:
+        try:
+            free_gb = int(float(str(body["free_bot_gb"]).replace(",", "")))
+        except ValueError:
+            return _fail(400, "free_bot_gb must be a number")
+        if free_gb <= 0:
+            return _fail(400, "free_bot_gb must be above zero")
     if "force_join_channel" in body:
         channel = str(body["force_join_channel"] or "").strip()
         if channel and not channel.startswith("@"):
@@ -151,6 +161,8 @@ async def put_settings(request: web.Request) -> web.Response:
     # Everything checked first, so a bad field never leaves half a save behind.
     if "price_per_gb" in body:
         db.set_setting("price_per_gb", str(price))
+    if "free_bot_gb" in body:
+        db.set_setting("free_bot_gb", str(free_gb))
     if "card_number" in body:
         db.set_setting("card_number", str(body["card_number"] or "").strip())
     if "force_join_channel" in body:
@@ -162,6 +174,30 @@ async def put_settings(request: web.Request) -> web.Response:
     if body.get("bulk_password_pin"):
         db.set_setting("bulk_password_pin", str(body["bulk_password_pin"]).strip())
     return _ok(_settings_view())
+
+
+# ------------------------------------------------------------------ calculator
+
+
+async def get_calc(request: web.Request) -> web.Response:
+    """What the panel's public calculator page needs: the same numbers the
+    bot's own calculator works from, and where to send people. Nothing here
+    is secret; the panel hands it to anyone who opens the page."""
+    bot: Bot = request.app["bot"]
+    me = await bot.me()
+    ppg = calc.price_per_gb()
+    return _ok({
+        "enabled": ppg is not None,
+        "price_per_gb": ppg,
+        "free_bot_gb": calc.free_bot_gb(),
+        "bot_username": me.username,
+        "days": calc.DAYS,
+        "limits": {
+            "customers": [calc.CUSTOMERS_MIN, calc.CUSTOMERS_MAX, calc.CUSTOMERS_DEFAULT],
+            "gb": [calc.GB_MIN, calc.GB_MAX, calc.GB_DEFAULT],
+            "price_k": [calc.PRICE_MIN_K, calc.PRICE_MAX_K],
+        },
+    })
 
 
 # ------------------------------------------------------------------ texts
@@ -314,6 +350,7 @@ def build_app(bot: Bot) -> web.Application:
     app.add_routes([
         web.get("/api/v1/info", info),
         web.get("/api/v1/stats", stats),
+        web.get("/api/v1/calc", get_calc),
         web.get("/api/v1/settings", get_settings),
         web.put("/api/v1/settings", put_settings),
         web.get("/api/v1/texts", get_texts),

@@ -429,6 +429,107 @@ PARTNER_NOTIFY_SUPERADMIN = (
     "📊 حجم فروش ماهانه: {volume}\n"
     "🛒 نحوه‌ی فروش: {method}"
 )
+# Appended to the notice above when the request came out of the calculator.
+PARTNER_NOTIFY_CALC = (
+    "\n\n🧮 از محاسبه‌گر ({source}):\n"
+    "👥 {customers} مشتری در روز · 📦 سرویس {gb} گیگ · 💰 {price} تومان\n"
+    "📊 حدود {volume} گیگ و {profit} تومان سود در ماه\n"
+    "🤖 ربات اختصاصی: {bot}"
+)
+PARTNER_CALC_SOURCE_BOT = "ربات"
+PARTNER_CALC_SOURCE_SITE = "سایت"
+PARTNER_CALC_BOT_YES = "می‌خواهد"
+PARTNER_CALC_BOT_NO = "نمی‌خواهد"
+PARTNER_CALC_VOLUME = "حدود {volume} گیگ در ماه (از محاسبه‌گر)"
+PARTNER_FROM_SITE = (
+    "👋 خوش آمدید!\n"
+    "عددهایی که در سایت حساب کردید به ما رسید:\n"
+    "👥 {customers} مشتری در روز · 📦 سرویس {gb} گیگ · 💰 {price} تومان\n\n"
+    "فقط دو سؤال کوتاه مانده تا درخواست همکاری شما ثبت شود."
+)
+
+# ---------------------------------------------------------------- profit calculator
+# Shown to someone with no panel yet: what being a Nexra reseller would earn
+# them, worked out from their own numbers. One message, edited in place.
+BTN_CALC = "🧮 محاسبه‌ی سود همکاری"
+BTN_CALC_START = "🧮 بیا با هم حساب کنیم"
+BTN_CALC_NEXT = "ادامه ⬅️"
+BTN_CALC_BACK = "➡️ قبلی"
+BTN_CALC_BOT_YES = "✅ آره، ربات می‌خوام"
+BTN_CALC_BOT_NO = "فعلاً نه"
+BTN_CALC_APPLY = "🤝 درخواست همکاری"
+BTN_CALC_EDIT = "✏️ تغییر عددها"
+CALC_OFFER = (
+    "💡 <b>اگه همکار نکسرا بشی، ماهی چقدر درمیاری؟</b>\n\n"
+    "با چند سؤال ساده با هم حساب می‌کنیم؛ کمتر از یک دقیقه طول می‌کشه."
+)
+CALC_UNAVAILABLE = "⏳ محاسبه‌گر فعلاً در دسترس نیست. لطفاً کمی بعد دوباره امتحان کنید."
+CALC_STEP_HEADER = "🧮 <b>بیا با هم حساب کنیم</b>  ·  مرحله‌ی {step} از ۴"
+CALC_ASK_CUSTOMERS = (
+    "👥 روزی حدوداً چند تا مشتری داری؟\n"
+    "<i>(یا فکر می‌کنی بتونی داشته باشی)</i>\n\n"
+    "👈 <b>{customers} مشتری در روز</b>\n\n"
+    "با دکمه‌ها کم و زیادش کن، بعد «ادامه» رو بزن."
+)
+CALC_ASK_GB = (
+    "📦 هر سرویسی که می‌فروشی معمولاً چند گیگه؟\n\n"
+    "👈 <b>سرویس {gb} گیگی</b>\n\n"
+    "قیمت خریدش از نکسرا: {cost} تومان"
+)
+CALC_ASK_PRICE = (
+    "💰 این سرویس {gb} گیگی رو چند می‌فروشی؟\n\n"
+    "👈 <b>{price} تومان</b>\n\n"
+    "خرید از نکسرا: {cost} تومان\n"
+    "سود تو از هر سرویس: <b>{per} تومان</b>"
+)
+CALC_PRICE_LOSS = "⚠️ با این قیمت ضرر می‌کنی؛ قیمت فروش رو بالاتر ببر."
+CALC_ASK_BOT = (
+    "🤖 <b>ربات فروش اختصاصی هم می‌خوای؟</b>\n\n"
+    "یه ربات تلگرام با اسم خودت که ۲۴ ساعته می‌فروشه، رسید کارت‌به‌کارت رو خودکار "
+    "تأیید می‌کنه و سرویس رو همون لحظه تحویل می‌ده.\n\n"
+    "🎁 اگه شارژ اولیه‌ات بالای {free_gb} گیگ باشه:\n"
+    "• راه‌اندازی ربات کاملاً رایگانه\n"
+    "• ماه اولش هم رایگانه\n"
+    "• بعدش هم اگه استفاده‌ات از ربات خوب باشه، رایگان می‌مونه"
+)
+CALC_RUNNING = "📈 با همین عددها: حدود <b>{profit} تومان</b> سود در ماه"
+CALC_RENDERING = "⏳ دارم حساب می‌کنم…"
+CALC_RESULT = (
+    "🧮 <b>نتیجه‌ی محاسبه</b>\n\n"
+    "👥 {customers} مشتری در روز · 📦 سرویس {gb} گیگ · 💰 {price} تومان\n\n"
+    "🛒 فروش ماهانه: {revenue} تومان\n"
+    "📊 حجم موردنیاز: {volume} گیگ در ماه\n"
+    "💸 خرید حجم از نکسرا: {cost} تومان\n\n"
+    "✅ <b>سود خالص ماهانه: {profit} تومان</b>\n\n"
+    "{bot}\n\n"
+    "اگه آماده‌ای، همین الان درخواست همکاری بده 👇"
+)
+CALC_RESULT_LOSS = (
+    "🧮 <b>نتیجه‌ی محاسبه</b>\n\n"
+    "با قیمت {price} تومان برای سرویس {gb} گیگی، هزینه‌ی خرید از قیمت فروش بیشتر می‌شه.\n"
+    "«تغییر عددها» رو بزن و قیمت فروش رو بالاتر ببر."
+)
+CALC_BOT_FREE = (
+    "🤖 ربات فروش اختصاصی: 🎁 <b>رایگان</b>\n"
+    "با شارژ اولیه‌ی {free_gb} گیگ (حدود {days} روز فروش خودت) راه‌اندازی و ماه اولش رایگانه."
+)
+CALC_BOT_CONDITION = (
+    "🤖 ربات فروش اختصاصی: با شارژ اولیه‌ی بالای {free_gb} گیگ، "
+    "راه‌اندازی و ماه اولش کاملاً رایگانه."
+)
+CALC_BOT_NONE = "🤖 ربات اختصاصی نخواستی؛ هر وقت خواستی می‌تونی اضافه‌ش کنی."
+# On the result image. Plain text: no HTML or emoji, the image can't show them.
+CARD_LINE_CUSTOMERS = "با {customers} مشتری در روز"
+CARD_LINE_PROFIT = "سود خالص ماهانه‌ی تو"
+CARD_UNIT = "تومان"
+CARD_STAT_SERVICES = "سرویس در ماه"
+CARD_STAT_REVENUE = "فروش ماهانه"
+CARD_STAT_VOLUME = "گیگ در ماه"
+CARD_SHARE_PROFIT = "{percent} درصد فروش، سود خودته"
+CARD_SHARE_COST = "{percent} درصد خرید حجم"
+CARD_BOT_FREE = "ربات فروش اختصاصی رایگان"
+CARD_BOT_CONDITION = "ربات اختصاصی با شارژ {free_gb} گیگی رایگان"
+CARD_NOTE = "بر اساس عددهای خودت و تعرفه‌ی امروز نکسرا"
 
 BTN_SEARCH_USER = "🔍 جستجوی کاربر"
 ASK_SEARCH_QUERY = "🔍 آیدی عددی تلگرام، یوزرنیم تلگرام یا نام کاربری پنل را وارد نمایید:"

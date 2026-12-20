@@ -53,12 +53,14 @@ DEFAULT_STYLES: dict[str, str] = {
     "BTN_FESTIVAL_CONTINUE": "danger",
     "BTN_ANNOUNCE_FESTIVAL": "danger",
     "BTN_ANNOUNCE_CONFIRM": "primary",
+    "BTN_CALC_START": "primary",
+    "BTN_CALC_APPLY": "primary",
 }
 
 # Shown where Telegram parses no HTML (a callback's toast or alert), so a tag
 # or a premium emoji would appear as raw markup.
 PLAIN = {
-    "ALREADY_HANDLED", "BILL_DELETE_FAILED", "FORCE_JOIN_CONFIRMED",
+    "ALREADY_HANDLED", "BILL_DELETE_FAILED", "CALC_UNAVAILABLE", "FORCE_JOIN_CONFIRMED",
     "INVOICE_ALREADY_PAID", "INVOICE_NOT_FOUND", "LOCKED_TOAST", "LOCK_NOT_LOCKED",
     "LOCK_NO_PANELS", "NOT_FOUND", "NOT_LINKED_RETRY", "NO_DEBT", "NO_INVOICES",
     "PANEL_CHOICE_EXPIRED", "PANEL_UNREACHABLE", "PAY_ALL_NOTHING",
@@ -67,6 +69,13 @@ PLAIN = {
     "FESTIVAL_LIMIT", "FESTIVAL_PENDING", "FESTIVAL_OVER", "FESTIVAL_PANELS_ONLY",
     "GIFT_CODE_NOT_DELETED", "ANNOUNCE_EXPIRED",
     "ANNOUNCE_ALREADY_SENT",
+}
+
+# Drawn on the calculator's result image, which shows neither HTML nor emoji.
+IMAGE = {
+    "CARD_LINE_CUSTOMERS", "CARD_LINE_PROFIT", "CARD_UNIT", "CARD_STAT_SERVICES",
+    "CARD_STAT_REVENUE", "CARD_STAT_VOLUME", "CARD_SHARE_PROFIT", "CARD_SHARE_COST",
+    "CARD_BOT_FREE", "CARD_BOT_CONDITION", "CARD_NOTE",
 }
 
 _TEXTS_KEY = "custom_texts"
@@ -133,6 +142,12 @@ def validate(name: str, value: str) -> str | None:
     extra = used - allowed
     if extra:
         return "unknown placeholder: " + ", ".join(sorted("{" + f + "}" for f in extra))
+    if name in IMAGE:
+        if _TAG.search(value):
+            return "this text is drawn on the calculator's image, which can't show HTML"
+        if len(value) > 80:
+            return "too long for the image"
+        return None
     if is_button(name) or name in PLAIN:
         if _TAG.search(value):
             return (

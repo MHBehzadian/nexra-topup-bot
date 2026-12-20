@@ -1,15 +1,20 @@
 """/start: superadmin menu, linkage check, main menu, the admin's panel list,
 and a one-time heads-up to every superadmin the first time a given Telegram
-user ever starts the bot."""
+user ever starts the bot.
+
+Someone with no panel and no history with us also gets the profit
+calculator's invitation. Two /start links come from the panel's public
+calculator page: `partner…` opens the partnership form with their numbers,
+`calc` opens the calculator itself."""
 
 from __future__ import annotations
 
 from aiogram import Bot, F, Router
-from aiogram.filters import CommandStart
+from aiogram.filters import CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
-from .. import keyboards, sales, texts
+from .. import calc, keyboards, sales, texts
 from ..filters import Label
 from ..forecast import render
 from ..nav import cancel_and_show_menu, forget_section, menu_kb_for
@@ -17,6 +22,8 @@ from ..panels import format_panel_line, owned_panel, safe_get_admins
 from ... import db
 from ...config import settings
 from ...services.nexra_panel import NexraPanelError
+from .calc import open_calculator, send_offer
+from .partnership import begin_partnership
 
 router = Router(name="start")
 
@@ -45,7 +52,7 @@ async def _notify_superadmins_of_new_user(bot: Bot, message: Message, admins: li
 
 
 @router.message(CommandStart())
-async def start(message: Message, bot: Bot) -> None:
+async def start(message: Message, bot: Bot, state: FSMContext, command: CommandObject) -> None:
     is_new_user = not db.user_exists(message.from_user.id)
     db.upsert_user(message.from_user.id, message.from_user.username, message.from_user.full_name)
 
@@ -62,10 +69,20 @@ async def start(message: Message, bot: Bot) -> None:
         await _notify_superadmins_of_new_user(bot, message, admins)
 
     if not admins:
+        partner_link, numbers = calc.parse_payload(command.args)
+        if partner_link:
+            # From «درخواست همکاری» on the panel's calculator page: straight
+            # into the form, which is all they came for.
+            await begin_partnership(message, state, numbers, source="site")
+            return
         await message.answer(
             texts.START_UNLINKED.format(telegram_id=message.from_user.id),
             reply_markup=await menu_kb_for(message.from_user.id),
         )
+        if (command.args or "").strip() == "calc":
+            await open_calculator(message)
+        elif not db.has_billing_account(message.from_user.id):
+            await send_offer(message)
         return
 
     # Deliberately no volume figures here: with several panels a combined total

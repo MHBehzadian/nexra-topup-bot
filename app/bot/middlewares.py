@@ -18,6 +18,38 @@ logger = logging.getLogger(__name__)
 
 _MEMBER_OK = {"member", "administrator", "creator"}
 
+# The /start link someone came in with (a channel post's button, the site's
+# «درخواست همکاری») while the gate stopped them: «عضو شدم» carries on with it,
+# so joining doesn't lose where they were headed. In the button's callback
+# data when it fits (64 bytes), here otherwise; a restart loses only these.
+_pending_start: dict[int, str] = {}
+_CB_PREFIX = "fj_check:"
+
+
+def _resume_token(user_id: int, event) -> str:
+    if not isinstance(event, Message) or not (event.text or "").startswith("/start"):
+        return ""
+    parts = event.text.split(maxsplit=1)
+    payload = parts[1].strip() if len(parts) > 1 else ""
+    if not payload:
+        return "s"  # a bare /start: still worth running again for them
+    if len(_CB_PREFIX) + 2 + len(payload) <= 64:
+        return "p:" + payload
+    _pending_start[user_id] = payload
+    return "m"
+
+
+def take_resume(user_id: int, token: str) -> str | None:
+    """The /start payload «عضو شدم» resumes ("" for a bare /start), or None
+    when the gate stopped something other than /start."""
+    if token.startswith("p:"):
+        return token[2:]
+    if token == "m":
+        return _pending_start.pop(user_id, "")
+    if token == "s":
+        return ""
+    return None
+
 
 class ForceJoinMiddleware(BaseMiddleware):
     """If force-join is turned on and a channel is configured (both set by the
@@ -53,7 +85,8 @@ class ForceJoinMiddleware(BaseMiddleware):
             await event.answer(texts.FORCE_JOIN_TEXT, show_alert=True)
         try:
             await bot.send_message(
-                tg_user.id, texts.FORCE_JOIN_TEXT, reply_markup=keyboards.force_join_kb(channel)
+                tg_user.id, texts.FORCE_JOIN_TEXT,
+                reply_markup=keyboards.force_join_kb(channel, _resume_token(tg_user.id, event)),
             )
         except Exception:
             # Nothing left to do if we can't even message them — swallowing it

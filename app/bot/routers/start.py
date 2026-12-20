@@ -18,6 +18,7 @@ from .. import calc, festival, keyboards, sales, texts
 from ..filters import Label
 from .festival import show_festival
 from ..forecast import render
+from ..middlewares import take_resume
 from ..nav import cancel_and_show_menu, forget_section, menu_kb_for
 from ..panels import format_panel_line, owned_panel, safe_get_admins
 from ... import db
@@ -203,8 +204,25 @@ async def cancel(message: Message, state: FSMContext) -> None:
     await cancel_and_show_menu(message, state)
 
 
-@router.callback_query(F.data == "fj_check")
-async def recheck_join(call: CallbackQuery) -> None:
+@router.callback_query((F.data == "fj_check") | F.data.startswith("fj_check:"))
+async def recheck_join(call: CallbackQuery, bot: Bot, state: FSMContext) -> None:
     # ForceJoinMiddleware only lets this callback through once membership is
     # confirmed (or the gate is off), so reaching this handler already means OK.
-    await call.answer(texts.FORCE_JOIN_CONFIRMED, show_alert=True)
+    # Rather than asking for /start again, carry on with it: with the link they
+    # came in by, if the gate stopped one.
+    await call.answer(texts.FORCE_JOIN_CONFIRMED)
+    token = call.data.split(":", 1)[1] if ":" in call.data else "s"
+    payload = take_resume(call.from_user.id, token)
+    if payload is None:
+        payload = ""
+    try:
+        await call.message.delete()
+    except Exception:
+        pass
+    as_start = call.message.model_copy(update={
+        "from_user": call.from_user,
+        "text": f"/start {payload}".strip(),
+        "entities": None,
+        "reply_markup": None,
+    }).as_(bot)
+    await start(as_start, bot, CommandObject(prefix="/", command="start", args=payload or None), state)

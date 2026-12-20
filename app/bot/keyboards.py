@@ -249,11 +249,13 @@ def cancel_kb() -> ReplyKeyboardMarkup:
     return kb.as_markup(resize_keyboard=True)
 
 
-def force_join_kb(channel: str) -> InlineKeyboardMarkup:
+def force_join_kb(channel: str, resume: str = "") -> InlineKeyboardMarkup:
+    """resume: what «عضو شدم» carries on to once they have joined (see
+    middlewares.ForceJoinMiddleware)."""
     kb = InlineKeyboardBuilder()
     handle = channel.lstrip("@")
     _b(kb, "BTN_JOIN_CHANNEL", url=f"https://t.me/{handle}")
-    _b(kb, "BTN_JOINED", callback_data="fj_check")
+    _b(kb, "BTN_JOINED", callback_data=f"fj_check:{resume}" if resume else "fj_check")
     kb.adjust(1)
     return kb.as_markup()
 

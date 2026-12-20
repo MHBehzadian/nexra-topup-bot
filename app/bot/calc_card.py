@@ -1,6 +1,12 @@
 """The calculator's result as an image: one 1080x1350 card a prospect can keep
 or pass on, saying what their numbers earn them as a Nexra reseller.
 
+Light and plain: the wordmark, their customers a day, the monthly profit in
+large blue figures, a bar of ticks splitting the sale into their share and
+the traffic bought from us, three figures for the month, and the free sales
+bot when they asked for one. Everything lines up on the right, as Persian
+reads.
+
 Persian needs real text shaping (joined letters, right-to-left), which Pillow
 does only when it was built with libraqm and finds FriBiDi at runtime (the
 Dockerfile installs it). Without either, `render` returns None and the bot
@@ -21,16 +27,20 @@ logger = logging.getLogger(__name__)
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 FONTS = ASSETS / "fonts"
-LOGO = ASSETS / "nexra-logo.png"
+WORDMARK = ASSETS / "nexra-wordmark.png"
 
 W, H = 1080, 1350
-NAVY = (11, 18, 32)
-PANEL = (255, 255, 255, 16)
-PANEL_LINE = (255, 255, 255, 30)
-INK = (236, 243, 255)
-MUTE = (150, 168, 196)
-CYAN = (25, 227, 255)
-BLUE = (45, 107, 255)
+MARGIN = 80
+RIGHT, LEFT = W - MARGIN, MARGIN
+
+WHITE = (255, 255, 255)
+INK = (17, 24, 39)
+MUTE = (75, 85, 99)
+BLUE = (47, 109, 228)
+BLUE_SOFT = (211, 222, 247)
+RULE = (213, 220, 229)
+
+TICKS = 50
 
 
 def available() -> bool:
@@ -53,146 +63,113 @@ def _font(weight: str, size: int):
     )
 
 
-def _gradient(size: tuple[int, int]):
-    """Cyan to blue, top-left to bottom-right, like the logo."""
-    from PIL import Image
-
-    w, h = size
-    small = Image.new("RGB", (64, 64))
-    px = small.load()
-    for y in range(64):
-        for x in range(64):
-            t = (x + y) / 126
-            px[x, y] = tuple(round(CYAN[i] + (BLUE[i] - CYAN[i]) * t) for i in range(3))
-    return small.resize((max(w, 1), max(h, 1)))
-
-
-def _text(draw, xy, text, font, fill, anchor="mm"):
+def _text(draw, xy, text, font, fill, anchor="rm"):
+    """Right-to-left text; by default its right edge sits on x."""
     draw.text(xy, text, font=font, fill=fill, anchor=anchor, direction="rtl", language="fa")
 
 
-def _gradient_text(img, xy, text, font, anchor="mm"):
+def _width(draw, text, font) -> float:
+    return draw.textlength(text, font=font, direction="rtl", language="fa")
+
+
+def _fit(draw, text, weight, size, min_size, max_width):
+    """The largest size up to `size` at which the text fits `max_width`."""
+    while size > min_size and _width(draw, text, _font(weight, size)) > max_width:
+        size -= 4
+    return _font(weight, size)
+
+
+def _check(draw, right, cy, size=26):
+    """A tick mark whose right end sits on `right`."""
+    s = size / 26
+    points = [(right - 26 * s, cy), (right - 16 * s, cy + 10 * s), (right, cy - 10 * s)]
+    draw.line(points, fill=BLUE, width=max(3, round(5 * s)), joint="curve")
+
+
+def _draw(c: Calc, r: Result, free_gb: int) -> bytes:
     from PIL import Image, ImageDraw
 
-    mask = Image.new("L", img.size, 0)
-    ImageDraw.Draw(mask).text(xy, text, font=font, fill=255, anchor=anchor, direction="rtl", language="fa")
-    box = mask.getbbox()
-    if not box:
-        return
-    grad = _gradient((box[2] - box[0], box[3] - box[1]))
-    layer = Image.new("RGB", img.size)
-    layer.paste(grad, box[:2])
-    img.paste(layer, (0, 0), mask)
-
-
-def _background():
-    from PIL import Image, ImageDraw, ImageFilter
-
-    img = Image.new("RGB", (W, H), NAVY)
-    glow = Image.new("RGB", (W, H), NAVY)
-    g = ImageDraw.Draw(glow)
-    g.ellipse((-200, -380, 1280, 520), fill=(14, 70, 96))
-    g.ellipse((-260, 900, 1340, 1700), fill=(20, 44, 120))
-    return Image.blend(img, glow.filter(ImageFilter.GaussianBlur(160)), 0.9)
-
-
-def _box(img, rect, radius, fill, outline=None):
-    from PIL import Image, ImageDraw
-
-    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    ImageDraw.Draw(layer).rounded_rectangle(rect, radius, fill=fill, outline=outline, width=2)
-    img.paste(layer, (0, 0), layer)
-
-
-def _pill(img, center_y, text, font):
-    """A gradient pill with dark text, centred."""
-    from PIL import Image, ImageDraw
-
-    probe = ImageDraw.Draw(img)
-    left, top, right, bottom = probe.textbbox((0, 0), text, font=font, direction="rtl", language="fa")
-    w, h = right - left + 80, 84
-    x0, y0 = (W - w) // 2, center_y - h // 2
-    mask = Image.new("L", img.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle((x0, y0, x0 + w, y0 + h), h // 2, fill=255)
-    layer = Image.new("RGB", img.size)
-    layer.paste(_gradient((w, h)), (x0, y0))
-    img.paste(layer, (0, 0), mask)
-    _text(ImageDraw.Draw(img), (W // 2, center_y), text, font, NAVY)
-
-
-def _draw(c: Calc, r: Result, free_gb: int, bot_username: str | None) -> bytes:
-    from PIL import Image, ImageDraw
-
-    img = _background()
+    img = Image.new("RGB", (W, H), WHITE)
     draw = ImageDraw.Draw(img)
 
-    if LOGO.exists():
-        logo = Image.open(LOGO).convert("RGBA")
-        lw = 250
-        logo = logo.resize((lw, round(logo.height * lw / logo.width)))
-        img.paste(logo, ((W - lw) // 2, 90), logo)
+    # Wordmark, top right.
+    if WORDMARK.exists():
+        mark = Image.open(WORDMARK).convert("RGBA")
+        mw = 296
+        mark = mark.resize((mw, round(mark.height * mw / mark.width)), Image.LANCZOS)
+        img.paste(mark, (RIGHT - mw, 92), mark)
 
-    _text(draw, (W // 2, 360), texts.CARD_LINE_CUSTOMERS.format(customers=fa(c.customers)), _font("Bold", 50), INK)
-    _text(draw, (W // 2, 436), texts.CARD_LINE_PROFIT, _font("Regular", 42), MUTE)
+    # Who this is for, and what it says.
+    _text(draw, (RIGHT, 282), texts.CARD_LINE_CUSTOMERS.format(customers=fa(c.customers)),
+          _fit(draw, texts.CARD_LINE_CUSTOMERS.format(customers=fa(c.customers)), "Black", 64, 40, RIGHT - LEFT), INK)
+    _text(draw, (RIGHT, 368), texts.CARD_LINE_PROFIT, _font("Regular", 36), MUTE)
 
+    # The profit, large and blue on the right; the currency on the left.
+    unit_font = _font("Bold", 42)
+    _text(draw, (LEFT, 536), texts.CARD_UNIT, unit_font, INK, anchor="lm")
+    room = RIGHT - LEFT - _width(draw, texts.CARD_UNIT, unit_font) - 50
     big = fa(r.profit)
-    size = 170
-    while size > 90 and draw.textlength(big, font=_font("Black", size), direction="rtl", language="fa") > W - 140:
-        size -= 10
-    _gradient_text(img, (W // 2, 590), big, _font("Black", size))
-    _text(draw, (W // 2, 720), texts.CARD_UNIT, _font("Bold", 46), INK)
+    _text(draw, (RIGHT, 500), big, _fit(draw, big, "Black", 176, 80, room), BLUE)
 
-    # Three boxes, right to left as Persian reads.
+    # The sale split in ticks: their share on the right, the traffic on the left.
+    share = 0 if r.revenue <= 0 else max(0, min(100, round(r.profit * 100 / r.revenue)))
+    cost_share = 100 - share
+    mine = round(TICKS * share / 100)
+    step = (RIGHT - LEFT) / (TICKS - 1)
+    tick_w, top, bottom = 7, 643, 713
+    for i in range(TICKS):
+        x = RIGHT - i * step  # counted from the right
+        colour = BLUE if i < mine else BLUE_SOFT
+        draw.rounded_rectangle((x - tick_w / 2, top, x + tick_w / 2, bottom), tick_w / 2, fill=colour)
+    _text(draw, (RIGHT, 756), texts.CARD_SHARE_PROFIT.format(percent=fa(share)), _font("Bold", 28), INK)
+    _text(draw, (LEFT, 756), texts.CARD_SHARE_COST.format(percent=fa(cost_share)), _font("Regular", 28), MUTE, anchor="lm")
+
+    # Three figures for the month between two rules, right to left.
+    draw.line((LEFT, 882, RIGHT, 882), fill=RULE, width=2)
+    draw.line((LEFT, 1070, RIGHT, 1070), fill=RULE, width=2)
     stats = [
         (fa(r.services), texts.CARD_STAT_SERVICES),
         (fa_short(r.revenue), texts.CARD_STAT_REVENUE),
         (fa(r.volume_gb), texts.CARD_STAT_VOLUME),
     ]
-    gap, margin = 28, 70
-    bw = (W - 2 * margin - 2 * gap) // 3
-    top, bh = 800, 170
+    col = (RIGHT - LEFT) / 3
+    pad = 39
     for i, (value, label) in enumerate(stats):
-        x1 = W - margin - i * (bw + gap)
-        x0 = x1 - bw
-        _box(img, (x0, top, x1, top + bh), 30, PANEL, PANEL_LINE)
-        cx = (x0 + x1) // 2
-        vsize = 50
-        while vsize > 30 and draw.textlength(value, font=_font("Black", vsize), direction="rtl", language="fa") > bw - 30:
-            vsize -= 4
-        _text(draw, (cx, top + 68), value, _font("Black", vsize), INK)
-        _text(draw, (cx, top + 125), label, _font("Regular", 30), MUTE)
+        col_right = RIGHT - i * col
+        col_left = col_right - col
+        right = col_right if i == 0 else col_right - pad
+        if i < 2:
+            sep = col_left
+            draw.line((sep, 918, sep, 1034), fill=RULE, width=2)
+        width = (right - (col_left + pad)) if i < 2 else (right - LEFT)
+        _text(draw, (right, 952), value, _fit(draw, value, "Black", 48, 28, width), INK)
+        _text(draw, (right, 1012), label, _font("Regular", 28), MUTE)
 
+    # The free sales bot, when they asked for one.
+    note_y = 1257
     if c.bot == 1:
-        label = (
+        line = (
             texts.CARD_BOT_FREE
             if r.bot_free_days is not None
             else texts.CARD_BOT_CONDITION.format(free_gb=fa(free_gb))
         )
-        _pill(img, 1068, label, _font("Bold", 36))
-
-    footer_y = 1218
-    _box(img, (margin, footer_y - 52, W - margin, footer_y + 52), 30, PANEL, PANEL_LINE)
-    if bot_username:
-        draw.text(
-            (W // 2, footer_y), texts.CARD_FOOTER.format(bot_username=f"\u2066@{bot_username}\u2069"),
-            font=_font("Bold", 38), fill=CYAN, anchor="mm", direction="rtl", language="fa",
-        )
+        _check(draw, RIGHT, 1201)
+        _text(draw, (RIGHT - 46, 1201), line, _fit(draw, line, "Bold", 34, 24, RIGHT - LEFT - 46), INK)
     else:
-        _text(draw, (W // 2, footer_y), texts.CARD_NOTE, _font("Regular", 32), MUTE)
-    if bot_username:
-        _text(draw, (W // 2, 1310), texts.CARD_NOTE, _font("Regular", 26), MUTE)
+        note_y = 1201
+    _text(draw, (RIGHT, note_y), texts.CARD_NOTE, _font("Regular", 25), MUTE)
 
     out = io.BytesIO()
     img.save(out, "PNG", optimize=True)
     return out.getvalue()
 
 
-def render(c: Calc, r: Result, free_gb: int, bot_username: str | None) -> bytes | None:
+def render(c: Calc, r: Result, free_gb: int) -> bytes | None:
     """The card as PNG bytes, or None where Persian can't be drawn properly."""
     if not available():
         return None
     try:
-        return _draw(c, r, free_gb, bot_username)
+        return _draw(c, r, free_gb)
     except Exception:
         logger.exception("calculator card failed to render")
         return None

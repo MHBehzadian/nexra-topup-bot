@@ -218,8 +218,7 @@ async def calc_tap(call: CallbackQuery, state: FSMContext, bot: Bot) -> None:
                 await call.message.edit_text(texts.CALC_RENDERING)
             except Exception:
                 pass
-        me = await bot.me()
-        png = await asyncio.to_thread(calc_card.render, c, r, free_gb, me.username)
+        png = await asyncio.to_thread(calc_card.render, c, r, free_gb)
 
     if png:
         photo = BufferedInputFile(png, filename="nexra-profit.png")

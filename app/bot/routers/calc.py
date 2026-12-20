@@ -38,6 +38,15 @@ def _nav(kb: InlineKeyboardBuilder, c: Calc, step: int) -> None:
         keyboards._b(kb, "BTN_CALC_BACK", callback_data=c.cb(str(step - 1)))
 
 
+def _presets(kb: InlineKeyboardBuilder, c: Calc, step: str, field: str, values, current: int, label, **also) -> int:
+    """The usual answers in one row, the chosen one ticked: most people pick
+    one of these and never need the ➖ ➕ row under it."""
+    return _row(kb, [
+        _delta(("✓ " if n == current else "") + label(n), c, step, **{field: n}, **also)
+        for n in values
+    ])
+
+
 def _row(kb: InlineKeyboardBuilder, buttons: list[tuple[str, str]]) -> int:
     for label, data in buttons:
         kb.button(text=label, callback_data=data)
@@ -52,34 +61,25 @@ def screen(step: str, c: Calc, ppg: float, free_gb: int) -> tuple[str, InlineKey
 
     if step == "1":
         body = texts.CALC_ASK_CUSTOMERS.format(customers=fa(c.customers))
+        rows.append(_presets(kb, c, "1", "customers", calc.CUSTOMER_PRESETS, c.customers, fa))
         rows.append(_row(kb, [
-            _delta(f"➖ {fa(5)}", c, "1", customers=c.customers - 5),
-            _delta(f"➖ {fa(1)}", c, "1", customers=c.customers - 1),
-            _delta(f"➕ {fa(1)}", c, "1", customers=c.customers + 1),
-            _delta(f"➕ {fa(5)}", c, "1", customers=c.customers + 5),
-        ]))
-        rows.append(_row(kb, [
-            _delta(("✓ " if n == c.customers else "") + fa(n), c, "1", customers=n)
-            for n in calc.CUSTOMER_PRESETS
+            _delta("➖", c, "1", customers=c.customers - 1),
+            _delta("➕", c, "1", customers=c.customers + 1),
         ]))
     elif step == "2":
         # A new service size gets a new suggested price on the next screen.
         body = texts.CALC_ASK_GB.format(gb=fa(c.gb), cost=fa(r.service_cost))
+        rows.append(_presets(kb, c, "2", "gb", calc.GB_PRESETS, c.gb, lambda n: f"{fa(n)} گیگ", price_k=0))
         rows.append(_row(kb, [
-            _delta(f"➖ {fa(10)}", c, "2", gb=c.gb - 10, price_k=0),
-            _delta(f"➖ {fa(5)}", c, "2", gb=c.gb - 5, price_k=0),
-            _delta(f"➕ {fa(5)}", c, "2", gb=c.gb + 5, price_k=0),
-            _delta(f"➕ {fa(10)}", c, "2", gb=c.gb + 10, price_k=0),
-        ]))
-        rows.append(_row(kb, [
-            _delta(("✓ " if n == c.gb else "") + f"{fa(n)} گیگ", c, "2", gb=n, price_k=0)
-            for n in calc.GB_PRESETS
+            _delta(f"➖ {fa(5)} گیگ", c, "2", gb=c.gb - 5, price_k=0),
+            _delta(f"➕ {fa(5)} گیگ", c, "2", gb=c.gb + 5, price_k=0),
         ]))
     elif step == "3":
         # The suggested price becomes theirs the moment they see it, so the
         # buttons move it from there.
+        suggested = calc.suggested_price_k(c.gb, ppg)
         if not c.price_k:
-            c = replace(c, price_k=calc.suggested_price_k(c.gb, ppg))
+            c = replace(c, price_k=suggested)
         body = texts.CALC_ASK_PRICE.format(
             gb=fa(c.gb), price=fa(r.price), cost=fa(r.service_cost), per=fa(r.per_service)
         )
@@ -88,11 +88,10 @@ def screen(step: str, c: Calc, ppg: float, free_gb: int) -> tuple[str, InlineKey
         else:
             body += "\n\n" + texts.CALC_RUNNING.format(profit=fa(r.profit))
         k = c.price_k
+        rows.append(_presets(kb, c, "3", "price_k", calc.price_presets_k(suggested), k, lambda n: f"{fa(n)} هزار"))
         rows.append(_row(kb, [
-            _delta(f"➖ {fa(50)} هزار", c, "3", price_k=max(k - 50, calc.PRICE_MIN_K)),
             _delta(f"➖ {fa(10)} هزار", c, "3", price_k=max(k - 10, calc.PRICE_MIN_K)),
             _delta(f"➕ {fa(10)} هزار", c, "3", price_k=k + 10),
-            _delta(f"➕ {fa(50)} هزار", c, "3", price_k=k + 50),
         ]))
     else:  # "4"
         body = texts.CALC_ASK_BOT.format(free_gb=fa(free_gb))

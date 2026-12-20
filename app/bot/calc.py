@@ -113,6 +113,17 @@ def suggested_price_k(gb: int, ppg: float) -> int:
     return _clamp(math.ceil(gb * ppg * 2 / 10_000) * 10, PRICE_MIN_K, PRICE_MAX_K)
 
 
+def price_presets_k(suggested_k: int) -> list[int]:
+    """Four sale prices to tap, from the suggested one up: about ×1, ×1.25,
+    ×1.5 and ×2, each rounded up to 10 thousand toman."""
+    out: list[int] = []
+    for f in (1, 1.25, 1.5, 2):
+        v = _clamp(math.ceil(suggested_k * f / 10) * 10, PRICE_MIN_K, PRICE_MAX_K)
+        if v not in out:
+            out.append(v)
+    return out
+
+
 @dataclass(frozen=True)
 class Result:
     services: int

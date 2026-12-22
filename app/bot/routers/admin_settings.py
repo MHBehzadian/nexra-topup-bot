@@ -19,6 +19,7 @@ from .. import (
     enforcement,
     keyboards,
     sales,
+    subpanels,
     texts,
     traffic,
     server_fees,
@@ -1015,7 +1016,7 @@ async def create_admin_finish(message: Message, state: FSMContext, bot: Bot) -> 
     await message.answer(texts.CREATING_ADMIN)
 
     try:
-        result = await nexra_panel.create_admin(
+        await nexra_panel.create_admin(
             username=data["new_username"],
             password=data["new_password"],
             panel=data["new_panel"],
@@ -1030,29 +1031,32 @@ async def create_admin_finish(message: Message, state: FSMContext, bot: Bot) -> 
         )
         return
 
-    expiry = result.get("expiry_date")
+    if target_id:
+        # The menu is built from this cached flag, so without it the new owner
+        # would keep the unlinked one. Set before anything is sent, so the
+        # activation notice doesn't go out on top of the details below.
+        db.ensure_user(target_id)
+        db.set_user_linked(target_id, True)
+
     # One message for both: what the superadmin sees is exactly what the customer
     # gets, so it can be forwarded to anyone who wasn't linked yet.
-    summary = texts.CREATE_ADMIN_SUCCESS.format(
-        username=data["new_username"],
-        password=data["new_password"],
-        traffic_gb=data["new_traffic"],
-        panel_url=settings.panel_login_link,
-        alarm_bot=settings.alarm_bot,
-        manager_bot=settings.manager_bot,
-        expiry_line=texts.CREATE_ADMIN_EXPIRY_LINE.format(expiry=expiry[:10]) if expiry else "",
+    summary = subpanels.credentials(data["new_username"], data["new_password"], data["new_traffic"])
+    await message.answer(
+        summary,
+        reply_markup=superadmin_kb(message.from_user.id),
+        link_preview_options=subpanels.NO_PREVIEW,
     )
-    await message.answer(summary, reply_markup=superadmin_kb(message.from_user.id))
 
     if not target_id:
         return
-
-    # The menu is built from this cached flag, so without it the new owner would
-    # keep seeing the unlinked menu until their next /start.
-    db.ensure_user(target_id)
-    db.set_user_linked(target_id, True)
     try:
-        await bot.send_message(target_id, summary)
+        # Carries the full menu, so theirs changes without another /start.
+        await bot.send_message(
+            target_id,
+            summary,
+            reply_markup=None if target_id in settings.superadmin_id_list else keyboards.main_menu_kb(),
+            link_preview_options=subpanels.NO_PREVIEW,
+        )
     except Exception:
         await message.answer(texts.CREATE_ADMIN_NOT_DELIVERED)
 

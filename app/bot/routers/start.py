@@ -73,7 +73,7 @@ async def start(message: Message, bot: Bot, command: CommandObject, state: FSMCo
     # Asked now rather than taken from the last minute's check: a restart is
     # how a festival that just began reaches someone's menu.
     await festival.refresh()
-    admins = await safe_get_admins(message)
+    admins = await safe_get_admins(message, announce=False)
     if admins is None:
         return
     if is_new_user:

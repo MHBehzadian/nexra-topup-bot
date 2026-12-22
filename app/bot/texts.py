@@ -319,6 +319,14 @@ PANEL_ACTIVATION = (
     "برای فعال‌سازی، همین پیام را برای پشتیبانی فوروارد نمایید.\n\n"
     "در صورت تمایل می‌توانید از گزینه‌های زیر درخواست خود را ثبت کنید."
 )
+# Sent by itself, with the full menu, once a panel is connected to the account.
+PANEL_ACTIVATED = (
+    "🎉 <b>پنل شما فعال شد</b>\n\n"
+    "{panels}\n"
+    "منوی کامل ربات برای شما باز شد؛ شارژ حجم، کیف پول، فاکتورها و بقیه‌ی امکانات "
+    "از دکمه‌های پایین در دسترس شماست. 👇"
+)
+PANEL_ACTIVATED_LINE = "▪️ <b>{username}</b>: {remaining_gb:.2f} گیگابایت\n"
 PANELS_LIST_HEADER = "▪️ پنل‌های شما:\n\n"
 PANEL_LINE = (
     "▫️ <b>{username}</b>\n"
@@ -798,16 +806,16 @@ CREATING_ADMIN = "⏳ در حال ساخت پنل..."
 NO_MARZBAN_PANELS = "⚠️ هیچ پنل مرزبانی در نکسرا ثبت نشده است."
 # Deliberately plain and in English: this is the message that gets handed
 # straight to the new reseller, so it is written to be forwarded as it stands.
+# What the owner of a new panel receives. No expiry date on purpose.
 CREATE_ADMIN_SUCCESS = (
-    'Admin "{username}" created successfully.\n\n'
-    "Panel:\n{panel_url}\n\n"
-    "Username:\n<code>{username}</code>\n\n"
-    "Pass:\n<code>{password}</code>\n\n"
-    "Traffic:\n{traffic_gb:g}GB{expiry_line}\n\n"
-    "Alarms Bot\n{alarm_bot}\n\n"
-    "Panel Manager:\n{manager_bot}"
+    "✅ <b>پنل شما آماده است</b>\n\n"
+    "👤 نام کاربری: <code>{username}</code>\n"
+    "🔑 رمز عبور: <code>{password}</code>\n"
+    "📊 حجم: {traffic_gb:g} گیگابایت\n\n"
+    "🌐 ورود به پنل:\n{panel_url}\n\n"
+    "🔔 ربات هشدارها: {alarm_bot}\n"
+    "🤖 ربات مدیریت و شارژ پنل: {manager_bot}"
 )
-CREATE_ADMIN_EXPIRY_LINE = "\n\nExpires:\n{expiry}"
 CREATE_ADMIN_NOT_DELIVERED = (
     "ℹ️ پنل ساخته شد، اما ارسال مشخصات به کاربر ممکن نبود "
     "(احتمالاً هنوز ربات را استارت نکرده است). پیام بالا را برایش فوروارد کنید."
@@ -852,14 +860,14 @@ SUBPANEL_SOURCE_LOCKED = (
     "⛔️ پنل «{source}» مسدود، غیرفعال یا منقضی است و نمی‌توان از حجم آن پنل جدید ساخت."
 )
 SUBPANEL_FAILED = "⚠️ ساخت پنل ناموفق بود: {error}"
-# Written to be forwarded to the colleague as it stands, so plain English like
-# CREATE_ADMIN_SUCCESS — and with nothing in it that leads back to Nexra.
+# Written to be forwarded to the colleague as it stands, like
+# CREATE_ADMIN_SUCCESS, and with nothing in it that leads back to Nexra.
 SUBPANEL_SUCCESS_PLAIN = (
-    'Panel "{username}" created successfully.\n\n'
-    "Panel:\n{panel_url}\n\n"
-    "Username:\n<code>{username}</code>\n\n"
-    "Pass:\n<code>{password}</code>\n\n"
-    "Traffic:\n{traffic_gb:g}GB{expiry_line}"
+    "✅ <b>پنل شما آماده است</b>\n\n"
+    "👤 نام کاربری: <code>{username}</code>\n"
+    "🔑 رمز عبور: <code>{password}</code>\n"
+    "📊 حجم: {traffic_gb:g} گیگابایت\n\n"
+    "🌐 ورود به پنل:\n{panel_url}"
 )
 SUBPANEL_PAY_FIRST = (
     "📝 مشخصات پنل «{username}» ثبت شد.\n\n"

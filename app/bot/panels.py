@@ -11,7 +11,7 @@ from aiogram.types import Message
 
 import logging
 
-from . import keyboards, texts
+from . import activation, keyboards, texts
 from .. import db
 from ..services.nexra_panel import nexra_panel
 from ..units import bytes_to_gb
@@ -19,12 +19,15 @@ from ..units import bytes_to_gb
 logger = logging.getLogger(__name__)
 
 
-async def safe_get_admins(message: Message) -> list[dict] | None:
+async def safe_get_admins(message: Message, *, announce: bool = True) -> list[dict] | None:
     """Their panels, or None if the panel API couldn't be reached.
 
     None is distinct from []: an empty list means "no panels linked", None means
     "we don't know". The caller must not treat an outage as an unlinked account,
     and the user is told what happened rather than being met with silence.
+
+    The first time a panel turns up here they get the activation notice, which
+    brings the full menu; `announce=False` is for /start, which sends its own.
     """
     try:
         admins = await nexra_panel.get_admins(message.from_user.id)
@@ -33,7 +36,15 @@ async def safe_get_admins(message: Message) -> list[dict] | None:
         await message.answer(texts.PANEL_UNREACHABLE)
         return None
     if admins:
-        db.set_user_linked(message.from_user.id, True)
+        user_id = message.from_user.id
+        db.ensure_user(user_id)
+        if announce:
+            try:
+                await activation.announce(message.bot, user_id, admins)
+            except Exception as exc:
+                logger.error(f"activation notice to {user_id} failed: {exc}")
+        else:
+            db.set_user_linked(user_id, True)
     return admins
 
 

@@ -14,6 +14,7 @@ import logging
 from html import escape
 
 from aiogram import Bot
+from aiogram.types import LinkPreviewOptions
 
 from . import keyboards, texts
 from .. import db
@@ -24,6 +25,8 @@ logger = logging.getLogger(__name__)
 
 # The least a new panel can be made with, whatever MIN_GB is set to.
 MIN_GB = 200.0
+
+NO_PREVIEW = LinkPreviewOptions(is_disabled=True)
 
 
 def pending(telegram_id: int, username: str) -> db.PendingSubpanel | None:
@@ -47,25 +50,18 @@ def receipt_note(telegram_id: int, username: str) -> str:
     )
 
 
-def credentials(spec: db.PendingSubpanel, traffic_gb: float, expiry: str | None) -> str:
-    """The message the reseller forwards to their colleague."""
-    expiry_line = texts.CREATE_ADMIN_EXPIRY_LINE.format(expiry=expiry[:10]) if expiry else ""
-    if spec.white_label:
-        return texts.SUBPANEL_SUCCESS_PLAIN.format(
-            username=spec.username,
-            password=spec.password,
-            traffic_gb=traffic_gb,
-            panel_url=texts.PANEL_URL_WHITE_LABEL,
-            expiry_line=expiry_line,
-        )
-    return texts.CREATE_ADMIN_SUCCESS.format(
-        username=spec.username,
-        password=spec.password,
+def credentials(username: str, password: str, traffic_gb: float, white_label: bool = False) -> str:
+    """The login details of a new panel, worded to be forwarded as they are."""
+    template = texts.SUBPANEL_SUCCESS_PLAIN if white_label else texts.CREATE_ADMIN_SUCCESS
+    return template.format(
+        username=escape(username),
+        password=escape(password),
         traffic_gb=traffic_gb,
-        panel_url=settings.panel_login_link,
+        panel_url=texts.PANEL_URL_WHITE_LABEL if white_label else settings.panel_login_link,
         alarm_bot=settings.alarm_bot,
         manager_bot=settings.manager_bot,
-        expiry_line=expiry_line,
+        # No longer shown, but wording saved from the Nexra panel may still name it.
+        expiry_line="",
     )
 
 
@@ -109,7 +105,11 @@ async def credit(bot: Bot, telegram_id: int, gb: float, username: str) -> dict:
     db.set_user_linked(telegram_id, True)
     try:
         # Alone, so it can be forwarded to the colleague as it is.
-        await bot.send_message(telegram_id, credentials(spec, gb, result.get("expiry_date")))
+        await bot.send_message(
+            telegram_id,
+            credentials(spec.username, spec.password, gb, spec.white_label),
+            link_preview_options=NO_PREVIEW,
+        )
         await bot.send_message(
             telegram_id,
             texts.SUBPANEL_CREATED_NOTE.format(username=spec.username, traffic_gb=gb),

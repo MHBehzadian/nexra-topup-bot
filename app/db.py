@@ -1243,6 +1243,20 @@ def get_user(telegram_id: int) -> dict | None:
         return dict(row) if row else None
 
 
+def unlink_user(telegram_id: int) -> None:
+    """Only to take back a mark whose notice never went out (bot/activation.py);
+    see set_user_linked for why nothing else lowers it."""
+    with _connect() as conn:
+        conn.execute("UPDATE bot_users SET is_linked = 0 WHERE telegram_id = ?", (telegram_id,))
+
+
+def list_unlinked_users() -> list[int]:
+    """Bot users still on the menu for people without a panel."""
+    with _connect() as conn:
+        rows = conn.execute("SELECT telegram_id FROM bot_users WHERE is_linked = 0").fetchall()
+        return [r["telegram_id"] for r in rows]
+
+
 def is_user_linked(telegram_id: int) -> bool:
     with _connect() as conn:
         row = conn.execute(

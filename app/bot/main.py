@@ -19,6 +19,7 @@ from .. import db
 from ..config import settings
 from .middlewares import ButtonTapMiddleware, ForceJoinMiddleware
 from .routers import all_routers
+from .activation import run_activation_scanner
 from .auto_approve import run_auto_approver
 from .backups import run_backup_scheduler
 from .digest import run_digest_scheduler
@@ -85,6 +86,7 @@ async def run() -> None:
     await bot.delete_webhook(drop_pending_updates=True)
     background = [
         asyncio.create_task(run_warning_scanner(bot)),
+        asyncio.create_task(run_activation_scanner(bot)),
         asyncio.create_task(run_weekly_scheduler(bot)),
         asyncio.create_task(run_backup_scheduler(bot)),
         asyncio.create_task(run_forecast_scheduler(bot)),

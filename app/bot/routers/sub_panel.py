@@ -13,13 +13,11 @@ with nothing of Nexra on it.
 
 from __future__ import annotations
 
-import re
-
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
-from .. import keyboards, subpanels, texts
+from .. import keyboards, passwords, subpanels, texts
 from ... import db
 from ..filters import Label
 from ..nav import ALL_MENU_TEXTS, menu_kb_for
@@ -29,10 +27,6 @@ from .topup import _ask_amount
 from ...services.nexra_panel import NexraPanelError, SubPanelError, nexra_panel
 
 router = Router(name="sub_panel")
-
-# The same rule the panel applies, checked here so a bad name is asked again
-# straight away instead of after the password.
-USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,32}$")
 
 
 def _allowed(admins: list[dict]) -> list[dict]:
@@ -126,7 +120,7 @@ async def _ask_username(message: Message, state: FSMContext, source: str) -> Non
 @router.message(SubPanel.username, ~F.text.in_(ALL_MENU_TEXTS))
 async def got_username(message: Message, state: FSMContext) -> None:
     username = (message.text or "").strip()
-    if not USERNAME_RE.match(username):
+    if not passwords.username_ok(username):
         await message.answer(texts.INVALID_SUBPANEL_USERNAME)
         return
     await state.update_data(new_username=username)
@@ -139,22 +133,13 @@ async def got_username(message: Message, state: FSMContext) -> None:
     await message.answer(texts.ASK_SUBPANEL_PASSWORD, reply_markup=keyboards.cancel_kb())
 
 
-def password_ok(password: str) -> bool:
-    """6 to 64 English characters with no spaces, at least one of them a letter
-    and one a digit — the same rule the Nexra panel enforces."""
-    return (
-        6 <= len(password) <= 64
-        and all(33 <= ord(c) <= 126 for c in password)
-        and any(c.isascii() and c.isalpha() for c in password)
-        and any(c.isdigit() for c in password)
-    )
-
-
 @router.message(SubPanel.password, ~F.text.in_(ALL_MENU_TEXTS))
 async def got_password(message: Message, state: FSMContext) -> None:
     password = (message.text or "").strip()
-    if not password_ok(password):
-        await message.answer(texts.INVALID_SUBPANEL_PASSWORD)
+    username = (await state.get_data()).get("new_username") or ""
+    problem = passwords.problem(password, username)
+    if problem:
+        await message.answer(problem)
         return
     await state.update_data(new_password=password)
     await _create(message, state)

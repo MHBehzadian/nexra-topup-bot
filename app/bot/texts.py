@@ -31,7 +31,10 @@ CREATE_PANEL_NOT_ENABLED = (
 )
 BTN_CHANGE_PASSWORD = "🔑 تغییر رمز پنل"
 ASK_CURRENT_PASSWORD = "🔒 برای تغییر رمز، ابتدا رمز عبور فعلی پنل خود را وارد نمایید:"
-ASK_NEW_PASSWORD = "🔑 اکنون رمز عبور جدید را وارد نمایید:"
+ASK_NEW_PASSWORD = (
+    "🔑 اکنون رمز عبور جدید را وارد نمایید:\n"
+    "حداقل ۶ کاراکتر، با حروف انگلیسی و عدد (هر دو)، بدون فاصله."
+)
 INVALID_PASSWORD = "⚠️ رمز عبور نمی‌تواند خالی باشد. لطفاً یک رمز عبور معتبر ارسال نمایید."
 CURRENT_PASSWORD_WRONG = "🚫 رمز عبور فعلی نادرست است. عملیات لغو شد."
 PASSWORD_CHANGE_FAILED = "⚠️ تغییر رمز ناموفق بود: {error}"
@@ -789,9 +792,8 @@ BTN_LOGIN_WITHOUT_VPN = "📶 ورود به پنل بدون VPN"
 PANEL_LOGIN_TEXT = (
     "🔐 <b>ورود به پنل</b>\n"
     "\n"
-    "بسته به اینکه VPN شما روشن است یا خیر، یکی از دو گزینه‌ی زیر را انتخاب کنید.\n"
-    "هر دو به یک پنل وصل می‌شوند و نام کاربری و رمز یکسانی دارند.\n\n"
-    "اگر یکی باز نشد، دیگری را امتحان کنید."
+    "اگر VPN شما روشن است گزینه‌ی «با VPN» و اگر خاموش است گزینه‌ی «بدون VPN» را انتخاب نمایید.\n\n"
+    "نام کاربری و رمز عبور در هر دو یکسان است."
 )
 NO_MY_INVOICES = "✅ فاکتور پرداخت‌نشده‌ای ندارید."
 
@@ -808,11 +810,13 @@ NO_MARZBAN_PANELS = "⚠️ هیچ پنل مرزبانی در نکسرا ثبت 
 # straight to the new reseller, so it is written to be forwarded as it stands.
 # What the owner of a new panel receives. No expiry date on purpose.
 CREATE_ADMIN_SUCCESS = (
-    "✅ <b>پنل شما آماده است</b>\n\n"
+    "✅ <b>پنل شما ایجاد شد.</b>\n\n"
     "👤 نام کاربری: <code>{username}</code>\n"
     "🔑 رمز عبور: <code>{password}</code>\n"
     "📊 حجم: {traffic_gb:g} گیگابایت\n\n"
-    "🌐 ورود به پنل:\n{panel_url}\n\n"
+    "🌐 ورود به پنل:\n"
+    "{url_without_vpn} (بدون وی‌پی‌ان)\n"
+    "{url_with_vpn} (با وی‌پی‌ان)\n\n"
     "🔔 ربات هشدارها: {alarm_bot}\n"
     "🤖 ربات مدیریت و شارژ پنل: {manager_bot}"
 )
@@ -840,11 +844,11 @@ BTN_SUBPANEL_PLAIN = "⚪️ ساخت پنل بدون نشانی از نکسرا
 ASK_SUBPANEL_SOURCE = "▪️ پنل جدید روی سرورِ کدام پنل شما ساخته شود؟"
 ASK_SUBPANEL_USERNAME = (
     "👤 نام کاربری پنل جدید را وارد نمایید:\n"
-    "(فقط حروف انگلیسی، عدد و _ . - ؛ بین ۳ تا ۳۲ کاراکتر)"
+    "(فقط حروف انگلیسی، عدد و _ . - ؛ بین ۵ تا ۳۲ کاراکتر)"
 )
 INVALID_SUBPANEL_USERNAME = (
     "⚠️ این نام کاربری قابل قبول نیست. فقط حروف انگلیسی، عدد و _ . - مجاز است "
-    "و طول آن باید بین ۳ تا ۳۲ کاراکتر باشد. لطفاً دوباره وارد نمایید:"
+    "و طول آن باید بین ۵ تا ۳۲ کاراکتر باشد. لطفاً دوباره وارد نمایید:"
 )
 SUBPANEL_USERNAME_TAKEN = "⚠️ این نام کاربری قبلاً گرفته شده است. لطفاً نام دیگری وارد نمایید:"
 ASK_SUBPANEL_PASSWORD = (
@@ -856,6 +860,10 @@ INVALID_SUBPANEL_PASSWORD = (
     "باید حداقل ۶ کاراکتر باشد و هم حرف انگلیسی و هم عدد داشته باشد (مثلاً nexra2026)، بدون فاصله.\n"
     "لطفاً دوباره وارد نمایید:"
 )
+EASY_PASSWORD = (
+    "⚠️ این رمز خیلی ساده است و راحت حدس زده می‌شود.\n"
+    "لطفاً رمزی انتخاب نمایید که مثل abc123 یا pass1234 نباشد:"
+)
 SUBPANEL_SOURCE_LOCKED = (
     "⛔️ پنل «{source}» مسدود، غیرفعال یا منقضی است و نمی‌توان از حجم آن پنل جدید ساخت."
 )
@@ -863,11 +871,13 @@ SUBPANEL_FAILED = "⚠️ ساخت پنل ناموفق بود: {error}"
 # Written to be forwarded to the colleague as it stands, like
 # CREATE_ADMIN_SUCCESS, and with nothing in it that leads back to Nexra.
 SUBPANEL_SUCCESS_PLAIN = (
-    "✅ <b>پنل شما آماده است</b>\n\n"
+    "✅ <b>پنل شما ایجاد شد.</b>\n\n"
     "👤 نام کاربری: <code>{username}</code>\n"
     "🔑 رمز عبور: <code>{password}</code>\n"
     "📊 حجم: {traffic_gb:g} گیگابایت\n\n"
-    "🌐 ورود به پنل:\n{panel_url}"
+    "🌐 ورود به پنل:\n"
+    "{url_without_vpn} (بدون وی‌پی‌ان)\n"
+    "{url_with_vpn} (با وی‌پی‌ان)"
 )
 SUBPANEL_PAY_FIRST = (
     "📝 مشخصات پنل «{username}» ثبت شد.\n\n"
@@ -897,6 +907,7 @@ SUBPANEL_KIND_PLAIN = "بدون نشانی از نکسرا"
 # show its plain login page; keep it on whatever address goes here. Change it
 # to a domain without "nexra" in it for the panel to carry no trace of us.
 PANEL_URL_WHITE_LABEL = "https://panel.nexradns.site/dashboard/login?wl=1"
+PANEL_URL_WHITE_LABEL_WITH_VPN = "https://weare.nexradns.site/dashboard/login?wl=1"
 
 BTN_BACKUP = "📦 دریافت بکاپ"
 BACKUP_CAPTION = (

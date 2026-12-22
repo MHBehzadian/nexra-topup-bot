@@ -57,10 +57,13 @@ def credentials(username: str, password: str, traffic_gb: float, white_label: bo
         username=escape(username),
         password=escape(password),
         traffic_gb=traffic_gb,
-        panel_url=texts.PANEL_URL_WHITE_LABEL if white_label else settings.panel_login_link,
+        url_without_vpn=texts.PANEL_URL_WHITE_LABEL if white_label else texts.PANEL_URL_WITHOUT_VPN,
+        url_with_vpn=texts.PANEL_URL_WHITE_LABEL_WITH_VPN if white_label else texts.PANEL_URL_WITH_VPN,
         alarm_bot=settings.alarm_bot,
         manager_bot=settings.manager_bot,
-        # No longer shown, but wording saved from the Nexra panel may still name it.
+        # No longer used here, but wording saved from the Nexra panel may still
+        # name them.
+        panel_url=texts.PANEL_URL_WHITE_LABEL if white_label else settings.panel_login_link,
         expiry_line="",
     )
 

@@ -8,11 +8,13 @@ account is rejected server-side, so it can never be changed from here.
 
 from __future__ import annotations
 
+from html import escape
+
 from aiogram import Bot, F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
-from .. import keyboards, texts
+from .. import keyboards, passwords, texts
 from ..filters import Label
 from ..nav import ALL_MENU_TEXTS
 from ..panels import choose_panel, owned_panel
@@ -69,11 +71,12 @@ async def get_current_password(message: Message, state: FSMContext) -> None:
 @router.message(ChangePassword.new_password, ~F.text.in_(ALL_MENU_TEXTS))
 async def get_new_password(message: Message, state: FSMContext, bot: Bot) -> None:
     new_password = (message.text or "").strip()
-    if not new_password:
-        await message.answer(texts.INVALID_PASSWORD)
+    data = await state.get_data()
+    problem = passwords.problem(new_password, data["panel_username"])
+    if problem:
+        await message.answer(problem)
         return
 
-    data = await state.get_data()
     await state.clear()
     username = data["panel_username"]
 
@@ -101,7 +104,7 @@ async def get_new_password(message: Message, state: FSMContext, bot: Bot) -> Non
     )
 
     notice = texts.PASSWORD_CHANGE_NOTIFY_SUPERADMIN.format(
-        username=username, telegram_id=message.from_user.id, new_password=new_password
+        username=username, telegram_id=message.from_user.id, new_password=escape(new_password)
     )
     for superadmin_id in settings.superadmin_id_list:
         try:

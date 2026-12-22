@@ -1,4 +1,4 @@
-"""Superadmin-facing: configure the per-GB price, the card-to-card number, the
+"""Superadmin-facing: configure the per-GB price, the card-to-card numbers, the
 force-join channel, and the bulk-credentials-export PIN."""
 
 from __future__ import annotations
@@ -6,12 +6,14 @@ from __future__ import annotations
 import asyncio
 
 from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
 from .. import (
     auto_approve,
     bills,
+    cards,
     customize,
     digest,
     enforcement,
@@ -177,9 +179,39 @@ async def finish_set_eur_rate(message: Message, state: FSMContext) -> None:
 
 
 @router.message(Label("BTN_SET_CARD"))
-async def start_set_card(message: Message, state: FSMContext) -> None:
+async def show_cards(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await message.answer(cards.overview(), reply_markup=keyboards.cards_kb(db.list_cards()))
+
+
+async def _redraw_cards(call: CallbackQuery) -> None:
+    try:
+        await call.message.edit_text(
+            cards.overview(), reply_markup=keyboards.cards_kb(db.list_cards())
+        )
+    except TelegramBadRequest:
+        pass  # nothing changed, or the message is too old to edit
+
+
+@router.callback_query(F.data == "card_add")
+async def start_add_card(call: CallbackQuery, state: FSMContext) -> None:
+    await call.answer()
     await state.set_state(SetCardNumber.value)
-    await message.answer(texts.ASK_CARD_NUMBER, reply_markup=keyboards.cancel_kb())
+    await call.message.answer(texts.ASK_CARD_NUMBER, reply_markup=keyboards.cancel_kb())
+
+
+@router.callback_query(F.data.startswith("card_del:"))
+async def delete_card(call: CallbackQuery) -> None:
+    db.delete_card(int(call.data.split(":", 1)[1]))
+    await call.answer(texts.CARD_DELETED_TOAST)
+    await _redraw_cards(call)
+
+
+@router.callback_query(F.data == "card_mix")
+async def reshuffle_cards(call: CallbackQuery) -> None:
+    db.reshuffle_cards()
+    await call.answer(texts.CARDS_RESHUFFLED_TOAST, show_alert=True)
+    await _redraw_cards(call)
 
 
 @router.message(SetCardNumber.value, ~F.text.in_(ALL_MENU_TEXTS))
@@ -189,8 +221,12 @@ async def finish_set_card(message: Message, state: FSMContext) -> None:
     if not card_number:
         await message.answer(texts.INVALID_CARD_NUMBER, reply_markup=superadmin_kb(message.from_user.id))
         return
-    db.set_setting("card_number", card_number)
-    await message.answer(texts.CARD_SET_CONFIRM, reply_markup=superadmin_kb(message.from_user.id))
+    added = db.add_card(card_number)
+    await message.answer(
+        texts.CARD_SET_CONFIRM if added else texts.CARD_EXISTS,
+        reply_markup=superadmin_kb(message.from_user.id),
+    )
+    await message.answer(cards.overview(), reply_markup=keyboards.cards_kb(db.list_cards()))
 
 
 @router.message(Label("BTN_SET_FORCE_JOIN_CHANNEL"))

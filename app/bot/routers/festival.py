@@ -18,7 +18,7 @@ from aiogram import Bot, F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, FSInputFile, Message
 
-from .. import auto_approve, festival, keyboards, texts
+from .. import auto_approve, cards, festival, keyboards, texts
 from ..bills import open_bills
 from ..filters import Label, SuperadminFilter
 from ..nav import ALL_MENU_TEXTS, menu_kb_for, superadmin_kb
@@ -334,13 +334,13 @@ async def _invoice(message: Message, state: FSMContext, user_id: int, username: 
     if price is None:
         await message.answer(texts.PRICE_NOT_SET)
         return
-    card_number = db.get_setting("card_number")
+    card_number = cards.number_for(user_id)
     if not card_number:
         await message.answer(texts.CARD_NOT_CONFIGURED)
         return
     # Card to card only: no wallet, no weekly credit for the festival.
     await state.set_state(FestivalBuy.receipt)
-    await state.update_data(fest_username=username, fest_price=price)
+    await state.update_data(fest_username=username, fest_price=price, card=card_number)
     await message.answer(
         texts.FESTIVAL_CARD_INSTRUCTIONS.format(
             username=escape(username),
@@ -450,7 +450,7 @@ async def get_receipt(message: Message, state: FSMContext, bot: Bot) -> None:
         f"📊 حجم: {festival.PACKAGE_GB:,} گیگ + {bonus:g} گیگ هدیه "
         f"(خرید {approved + pending + 1} از {len(festival.BONUS_STEPS)})\n"
         f"💰 مبلغ: {data['fest_price']:,} تومان"
-    ) + auto_approve.caption_note()
+    ) + cards.receipt_note(data.get("card")) + auto_approve.caption_note()
     for superadmin_id in settings.superadmin_id_list:
         try:
             await bot.send_photo(

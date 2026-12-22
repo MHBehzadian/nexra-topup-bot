@@ -266,6 +266,24 @@ def invoice_kb() -> InlineKeyboardMarkup:
     return kb.as_markup()
 
 
+def cards_kb(cards) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    for card in cards:
+        # The number may carry the holder's name; the start of it is enough.
+        label = " ".join(card.number.split())[:30]
+        _b(
+            kb,
+            "BTN_DELETE_CARD",
+            text=texts.BTN_DELETE_CARD.format(card=label),
+            callback_data=f"card_del:{card.id}",
+        )
+    _b(kb, "BTN_ADD_CARD", callback_data="card_add")
+    if len(cards) > 1:
+        _b(kb, "BTN_RESHUFFLE_CARDS", callback_data="card_mix")
+    kb.adjust(1)
+    return kb.as_markup()
+
+
 def payment_methods_kb() -> InlineKeyboardMarkup:
     """Weekly credit is only usable by panels the superadmin enabled it for, but
     the button is shown to everyone so those without it get a clear explanation

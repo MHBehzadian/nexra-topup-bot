@@ -13,7 +13,7 @@ from aiogram import Bot, F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, FSInputFile, Message
 
-from .. import auto_approve, keyboards, subpanels, texts
+from .. import auto_approve, cards, keyboards, subpanels, texts
 from ..filters import Label
 from ..nav import ALL_MENU_TEXTS, menu_kb_for
 from ..panels import choose_panel, owned_panel
@@ -235,7 +235,7 @@ async def pay_weekly_credit(call: CallbackQuery, state: FSMContext, bot: Bot) ->
 
 @router.callback_query(F.data == "pay_method:card", TopUp.awaiting_payment)
 async def show_card_payment(call: CallbackQuery, state: FSMContext) -> None:
-    card_number = db.get_setting("card_number")
+    card_number = cards.number_for(call.from_user.id)
     if not card_number:
         await call.answer()
         await call.message.answer(texts.CARD_NOT_CONFIGURED)
@@ -244,6 +244,7 @@ async def show_card_payment(call: CallbackQuery, state: FSMContext) -> None:
     data = await state.get_data()
     await call.answer()
     await state.set_state(TopUp.receipt)
+    await state.update_data(card=card_number)
     await call.message.answer(
         texts.CARD_PAYMENT_INSTRUCTIONS.format(price=data["total_price"], card_number=card_number),
         reply_markup=keyboards.cancel_kb(),
@@ -289,7 +290,7 @@ async def get_receipt(message: Message, state: FSMContext, bot: Bot) -> None:
         f"👤 آیدی عددی: {message.from_user.id}\n"
         f"📊 حجم درخواستی: {data['amount_gb']:g} گیگابایت\n"
         f"💰 مبلغ: {data['total_price']:,} تومان"
-    ) + subpanels.receipt_note(message.from_user.id, username) + auto_approve.caption_note()
+    ) + cards.receipt_note(data.get("card")) + subpanels.receipt_note(message.from_user.id, username) + auto_approve.caption_note()
     for superadmin_id in settings.superadmin_id_list:
         try:
             await bot.send_photo(

@@ -17,7 +17,7 @@ from aiogram import Bot, F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, FSInputFile, Message
 
-from .. import auto_approve, keyboards, server_fees, texts
+from .. import auto_approve, cards, keyboards, server_fees, texts
 from ..filters import Label
 from ..bills import open_bills, render_for_customer, urgency
 from ..nav import ALL_MENU_TEXTS, menu_kb_for
@@ -91,13 +91,13 @@ async def _ask_for_receipt(message: Message, state: FSMContext, amount: int, use
         await state.clear()
         return
 
-    card_number = db.get_setting("card_number")
+    card_number = cards.number_for(user_id)
     if not card_number:
         await state.clear()
         await message.answer(texts.CARD_NOT_CONFIGURED, reply_markup=await menu_kb_for(user_id))
         return
 
-    await state.update_data(wallet_amount=amount)
+    await state.update_data(wallet_amount=amount, card=card_number)
     await state.set_state(WalletTopUp.receipt)
     await message.answer(
         texts.WALLET_CHARGE_INSTRUCTIONS.format(amount=amount, card_number=card_number),
@@ -154,7 +154,7 @@ async def get_wallet_receipt(message: Message, state: FSMContext, bot: Bot) -> N
         path,
         f"💼 درخواست شارژ کیف پول #{request_id}\n"
         f"👤 آیدی عددی: {message.from_user.id}\n"
-        f"💰 مبلغ: {amount:,} تومان",
+        f"💰 مبلغ: {amount:,} تومان" + cards.receipt_note(data.get("card")),
         request_id,
         message.from_user.id,
     )
@@ -221,7 +221,7 @@ async def start_pay_all(call: CallbackQuery, state: FSMContext) -> None:
         await call.answer(texts.PAY_ALL_NOTHING, show_alert=True)
         return
 
-    card_number = db.get_setting("card_number")
+    card_number = cards.number_for(call.from_user.id)
     if not card_number:
         await call.answer()
         await call.message.answer(texts.CARD_NOT_CONFIGURED)
@@ -229,7 +229,7 @@ async def start_pay_all(call: CallbackQuery, state: FSMContext) -> None:
 
     await call.answer()
     await state.set_state(PayAllBills.receipt)
-    await state.update_data(pay_all_amount=total)
+    await state.update_data(pay_all_amount=total, card=card_number)
     await call.message.answer(
         texts.PAY_ALL_INSTRUCTIONS.format(
             amount=total, count=len(items), card_number=card_number
@@ -266,7 +266,7 @@ async def get_pay_all_receipt(message: Message, state: FSMContext, bot: Bot) -> 
         path,
         f"💳 رسید پرداخت همه فاکتورها (درخواست #{request_id})\n"
         f"👤 آیدی عددی: {message.from_user.id}\n"
-        f"💰 مبلغ: {amount:,} تومان",
+        f"💰 مبلغ: {amount:,} تومان" + cards.receipt_note(data.get("card")),
         request_id,
         message.from_user.id,
     )
@@ -287,7 +287,7 @@ async def start_invoice_payment(call: CallbackQuery, state: FSMContext) -> None:
         await call.answer(texts.INVOICE_ALREADY_PAID, show_alert=True)
         return
 
-    card_number = db.get_setting("card_number")
+    card_number = cards.number_for(call.from_user.id)
     if not card_number:
         await call.answer()
         await call.message.answer(texts.CARD_NOT_CONFIGURED)
@@ -296,7 +296,7 @@ async def start_invoice_payment(call: CallbackQuery, state: FSMContext) -> None:
     await call.answer()
     await state.set_state(InvoicePayment.receipt)
     await state.update_data(
-        invoice_id=invoice_id, invoice_amount=invoice.remaining, partial=False
+        invoice_id=invoice_id, invoice_amount=invoice.remaining, partial=False, card=card_number
     )
     await call.message.answer(
         texts.INVOICE_PAYMENT_INSTRUCTIONS.format(
@@ -336,7 +336,7 @@ async def get_invoice_receipt(message: Message, state: FSMContext, bot: Bot) -> 
         f"🧾 رسید {'پرداخت بخشی از ' if partial else ''}فاکتور #{invoice_id} (درخواست #{request_id})\n"
         f"👤 آیدی عددی: {message.from_user.id}\n"
         f"💰 مبلغ: {amount:,} تومان"
-    )
+    ) + cards.receipt_note(data.get("card"))
     if partial:
         caption += f"\n📌 باقی‌مانده‌ی فاکتور پیش از این پرداخت: {data['owed']:,} تومان"
     await _send_to_superadmins(bot, path, caption, request_id, message.from_user.id)
@@ -356,7 +356,7 @@ async def start_debt_payment(call: CallbackQuery, state: FSMContext) -> None:
         return
     amount = debt["amount"]
 
-    card_number = db.get_setting("card_number")
+    card_number = cards.number_for(call.from_user.id)
     if not card_number:
         await call.answer()
         await call.message.answer(texts.CARD_NOT_CONFIGURED)
@@ -364,7 +364,7 @@ async def start_debt_payment(call: CallbackQuery, state: FSMContext) -> None:
 
     await call.answer()
     await state.set_state(DebtPayment.receipt)
-    await state.update_data(debt_username=username, debt_amount=amount, partial=False)
+    await state.update_data(debt_username=username, debt_amount=amount, partial=False, card=card_number)
     await call.message.answer(
         texts.DEBT_PAYMENT_INSTRUCTIONS.format(amount=amount, card_number=card_number),
         reply_markup=keyboards.cancel_kb(),
@@ -401,7 +401,7 @@ async def get_debt_receipt(message: Message, state: FSMContext, bot: Bot) -> Non
         f"▪️ پنل: {username}\n"
         f"👤 آیدی عددی: {message.from_user.id}\n"
         f"💰 مبلغ: {amount:,} تومان"
-    )
+    ) + cards.receipt_note(data.get("card"))
     if partial:
         caption += f"\n📌 بدهی پیش از این پرداخت: {data['owed']:,} تومان"
     await _send_to_superadmins(bot, path, caption, request_id, message.from_user.id)
@@ -460,7 +460,7 @@ async def get_part_amount(message: Message, state: FSMContext) -> None:
         await message.answer(texts.INVALID_PART_AMOUNT.format(remaining=owed))
         return
 
-    card_number = db.get_setting("card_number")
+    card_number = cards.number_for(message.from_user.id)
     if not card_number:
         await state.clear()
         await message.answer(
@@ -470,11 +470,11 @@ async def get_part_amount(message: Message, state: FSMContext) -> None:
 
     if data["part_kind"] == "invoice":
         await state.set_state(InvoicePayment.receipt)
-        await state.update_data(invoice_amount=amount, partial=amount < owed)
+        await state.update_data(invoice_amount=amount, partial=amount < owed, card=card_number)
         instructions = texts.INVOICE_PAYMENT_INSTRUCTIONS
     else:
         await state.set_state(DebtPayment.receipt)
-        await state.update_data(debt_amount=amount, partial=amount < owed)
+        await state.update_data(debt_amount=amount, partial=amount < owed, card=card_number)
         instructions = texts.DEBT_PAYMENT_INSTRUCTIONS
     text = instructions.format(amount=amount, card_number=card_number)
     if amount < owed:

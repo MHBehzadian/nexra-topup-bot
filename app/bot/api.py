@@ -112,9 +112,12 @@ async def stats(request: web.Request) -> web.Response:
 
 def _settings_view() -> dict:
     price = db.get_setting("price_per_gb")
+    cards = db.list_cards()
     return {
         "price_per_gb": float(price) if price else None,
-        "card_number": db.get_setting("card_number") or "",
+        # The panel edits one card: the first. The rest are managed in the bot.
+        "card_number": cards[0].number if cards else "",
+        "card_numbers": [c.number for c in cards],
         "force_join_enabled": db.get_setting("force_join_enabled") == "1",
         "force_join_channel": db.get_setting("force_join_channel") or "",
         "auto_approve_enabled": auto_approve.is_enabled(),
@@ -164,7 +167,7 @@ async def put_settings(request: web.Request) -> web.Response:
     if "free_bot_gb" in body:
         db.set_setting("free_bot_gb", str(free_gb))
     if "card_number" in body:
-        db.set_setting("card_number", str(body["card_number"] or "").strip())
+        db.replace_first_card(str(body["card_number"] or "").strip())
     if "force_join_channel" in body:
         db.set_setting("force_join_channel", channel)
     if "force_join_enabled" in body:

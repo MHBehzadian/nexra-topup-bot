@@ -11,10 +11,11 @@ paid for instead of topping one up, and sends the login details.
 from __future__ import annotations
 
 import logging
+from html import escape
 
 from aiogram import Bot
 
-from . import texts
+from . import keyboards, texts
 from .. import db
 from ..config import settings
 from ..services.nexra_panel import nexra_panel
@@ -68,6 +69,26 @@ def credentials(spec: db.PendingSubpanel, traffic_gb: float, expiry: str | None)
     )
 
 
+async def _tell_superadmins(bot: Bot, telegram_id: int, spec: db.PendingSubpanel, gb: float) -> None:
+    user = db.get_user(telegram_id) or {}
+    notice = texts.SUBPANEL_CREATED_SUPERADMIN.format(
+        username=escape(spec.username),
+        kind=texts.SUBPANEL_KIND_PLAIN if spec.white_label else texts.SUBPANEL_KIND_NEXRA,
+        source=escape(spec.source),
+        traffic_gb=gb,
+        full_name=escape(user.get("full_name") or "—"),
+        mention=f"@{user['username']}" if user.get("username") else "—",
+        telegram_id=telegram_id,
+    )
+    for superadmin_id in settings.superadmin_id_list:
+        try:
+            await bot.send_message(
+                superadmin_id, notice, reply_markup=keyboards.message_user_kb(telegram_id)
+            )
+        except Exception as exc:
+            logger.error("could not tell %s of new panel %s: %s", superadmin_id, spec.username, exc)
+
+
 async def credit(bot: Bot, telegram_id: int, gb: float, username: str) -> dict:
     """Put paid-for traffic on a panel: top it up, or make it if it is one
     still waiting to be made. Raises NexraPanelError like nexra_panel.topup,
@@ -95,4 +116,5 @@ async def credit(bot: Bot, telegram_id: int, gb: float, username: str) -> dict:
         )
     except Exception as exc:
         logger.error("could not send new panel %s to %s: %s", spec.username, telegram_id, exc)
+    await _tell_superadmins(bot, telegram_id, spec, gb)
     return result

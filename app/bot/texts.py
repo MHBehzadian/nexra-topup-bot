@@ -97,9 +97,26 @@ INVALID_PRICE = "⚠️ عدد وارد شده معتبر نیست."
 PRICE_SET_CONFIRM = "✅ قیمت هر گیگابایت با موفقیت روی {price:,} تومان تنظیم شد."
 
 BTN_SET_CARD = "💳 تنظیم شماره کارت"
-ASK_CARD_NUMBER = "💳 لطفاً شماره کارت جدید را وارد نمایید:"
+CARDS_HEADER = "💳 <b>شماره کارت‌ها</b>\n\n"
+CARDS_LINE = "{n}. <code>{card}</code>\n👥 {users} مشتری\n\n"
+CARDS_FOOTER = (
+    "به هر مشتری یکی از کارت‌ها به‌صورت تصادفی داده می‌شود و همیشه همان را می‌بیند.\n"
+    "«پخش دوباره» کارت همه را از نو قرعه‌کشی می‌کند؛ مثلاً وقتی کارت تازه‌ای اضافه کرده‌اید."
+)
+CARDS_NONE = "💳 هنوز شماره کارتی ثبت نشده است."
+BTN_ADD_CARD = "➕ افزودن کارت"
+BTN_DELETE_CARD = "🗑 حذف {card}"
+BTN_RESHUFFLE_CARDS = "🔀 پخش دوباره بین مشتری‌ها"
+CARD_EXISTS = "⚠️ این شماره کارت از قبل در لیست هست."
+CARD_DELETED_TOAST = "🗑 کارت حذف شد"
+CARDS_RESHUFFLED_TOAST = "🔀 از پرداخت بعدی، کارت هر مشتری از نو انتخاب می‌شود"
+# On the superadmin's copy of a receipt, when there is more than one card.
+CARD_RECEIPT_NOTE = "\n💳 واریز به کارت: {card}"
+ASK_CARD_NUMBER = (
+    "💳 لطفاً شماره کارت جدید را وارد نمایید (هر پیام یک کارت؛ می‌توانید نام صاحب کارت را هم بنویسید):"
+)
 INVALID_CARD_NUMBER = "⚠️ شماره کارت نمی‌تواند خالی باشد."
-CARD_SET_CONFIRM = "✅ شماره کارت با موفقیت به‌روزرسانی شد."
+CARD_SET_CONFIRM = "✅ شماره کارت اضافه شد."
 
 BTN_SYNC_TELEGRAM_IDS = "🔄 همگام‌سازی آیدی از مرزبان"
 SYNC_RUNNING = "⏳ در حال دریافت اطلاعات از مرزبان..."
@@ -853,6 +870,16 @@ SUBPANEL_CREATED_NOTE = (
     "✅ پنل «{username}» با {traffic_gb:g} گیگابایت ساخته شد. "
     "پیام بالا را برای همکارتان فوروارد کنید.\n\n"
     "این پنل در «پنل‌های من» شما هم دیده می‌شود و شارژهای بعدی آن هم با خود شماست."
+)
+# To the superadmins, the moment a reseller's new panel is made.
+SUBPANEL_CREATED_SUPERADMIN = (
+    "🆕 <b>پنل جدید ساخته شد</b>\n\n"
+    "▪️ پنل: <code>{username}</code>\n"
+    "🏷 نوع: {kind}\n"
+    "🖥 روی سرورِ پنل: {source}\n"
+    "📊 حجم: {traffic_gb:g} گیگابایت\n\n"
+    "👤 سازنده: {full_name} ({mention})\n"
+    "🆔 آیدی عددی: <code>{telegram_id}</code>"
 )
 # On the superadmin's copy of a receipt that pays for a new panel.
 SUBPANEL_RECEIPT_NOTE = "\n🆕 ساخت پنل جدید ({kind}) روی سرورِ پنل «{source}»"

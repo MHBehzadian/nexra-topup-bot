@@ -9,6 +9,7 @@ button from double-crediting an admin's traffic balance.
 from __future__ import annotations
 
 import os
+import random
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -256,6 +257,36 @@ def init_db() -> None:
             )
             """
         )
+
+        # The cards customers pay to, and which one each customer was given.
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS cards (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                number TEXT NOT NULL UNIQUE,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS card_assignments (
+                telegram_id INTEGER PRIMARY KEY,
+                card_id INTEGER NOT NULL
+            )
+            """
+        )
+        # The single card of before there could be several becomes the first of
+        # them. Moved rather than copied, so deleting it later isn't undone by
+        # the next restart.
+        row = conn.execute("SELECT value FROM bot_settings WHERE key = 'card_number'").fetchone()
+        if row:
+            if row["value"].strip():
+                conn.execute(
+                    "INSERT OR IGNORE INTO cards (number, created_at) VALUES (?, ?)",
+                    (row["value"].strip(), datetime.now(timezone.utc).isoformat()),
+                )
+            conn.execute("DELETE FROM bot_settings WHERE key = 'card_number'")
 
         # Servers the bot manages over SSH: sales bots are installed on them,
         # Backhaul monitors are read from them.
@@ -548,6 +579,90 @@ def set_setting(key: str, value: str) -> None:
             """,
             (key, value),
         )
+
+
+# ---- cards customers pay to (bot/cards.py) -----------------------------------
+
+
+@dataclass
+class Card:
+    id: int
+    number: str
+    # How many customers have been given this card.
+    users: int
+
+
+def list_cards() -> list[Card]:
+    with _connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT c.id, c.number, COUNT(a.telegram_id) AS users
+            FROM cards c LEFT JOIN card_assignments a ON a.card_id = c.id
+            GROUP BY c.id ORDER BY c.id
+            """
+        ).fetchall()
+        return [Card(**dict(r)) for r in rows]
+
+
+def add_card(number: str) -> bool:
+    """False if this card is already on the list."""
+    now = datetime.now(timezone.utc).isoformat()
+    with _connect() as conn:
+        cur = conn.execute(
+            "INSERT OR IGNORE INTO cards (number, created_at) VALUES (?, ?)", (number, now)
+        )
+        return cur.rowcount == 1
+
+
+def replace_first_card(number: str) -> None:
+    """For a Nexra panel that only knows of one card: change the first one (its
+    customers follow it), or remove it when given nothing."""
+    cards = list_cards()
+    if not number:
+        if cards:
+            delete_card(cards[0].id)
+    elif not cards:
+        add_card(number)
+    elif all(c.number != number for c in cards):
+        with _connect() as conn:
+            conn.execute("UPDATE cards SET number = ? WHERE id = ?", (number, cards[0].id))
+
+
+def delete_card(card_id: int) -> bool:
+    """Its customers are given another card the next time they pay."""
+    with _connect() as conn:
+        conn.execute("DELETE FROM card_assignments WHERE card_id = ?", (card_id,))
+        return conn.execute("DELETE FROM cards WHERE id = ?", (card_id,)).rowcount == 1
+
+
+def reshuffle_cards() -> None:
+    """Forget who has which card; everyone draws again at their next payment."""
+    with _connect() as conn:
+        conn.execute("DELETE FROM card_assignments")
+
+
+def card_for(telegram_id: int) -> str | None:
+    """The card given to this customer, drawing one the first time. Drawn from
+    the cards with the fewest customers, so the split stays even."""
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT c.number FROM card_assignments a JOIN cards c ON c.id = a.card_id "
+            "WHERE a.telegram_id = ?",
+            (telegram_id,),
+        ).fetchone()
+    if row:
+        return row["number"]
+    cards = list_cards()
+    if not cards:
+        return None
+    fewest = min(c.users for c in cards)
+    card = random.choice([c for c in cards if c.users == fewest])
+    with _connect() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO card_assignments (telegram_id, card_id) VALUES (?, ?)",
+            (telegram_id, card.id),
+        )
+    return card.number
 
 
 @dataclass
